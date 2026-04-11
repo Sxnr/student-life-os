@@ -6,7 +6,7 @@ export interface Course {
   code: string
   color: CourseColor
   progress: number        // 0-100
-  thumb: string           // URL de imagen
+  thumb: string           
   pendingTasks: number
 }
 

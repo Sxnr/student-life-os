@@ -1,4 +1,3 @@
-// src/components/layout/AppLayout.tsx
 import Sidebar from './SideBar'
 import type { Page } from '../../types'
 
