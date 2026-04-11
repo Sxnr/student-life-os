@@ -32,6 +32,8 @@ import { Settings2, Plus, Trash2 } from "lucide-react";
 import GoalModal from "../goals/GoalModal";
 import type { GoalItem } from "../../types";
 import type { Page } from "../../types";
+import { useAuth } from "../../hooks/useAuth";
+import { LogOut } from "lucide-react";
 
 // ─── Tipos ──────────────────────────────────────────────────────────
 interface SidebarProps {
@@ -578,6 +580,7 @@ export default function Sidebar({
   onQuickAction,
 }: SidebarProps) {
   const [showTheme, setShowTheme] = useState(false);
+  const { signOut } = useAuth();
 
   const courseCount = useAppStore((s) => s.courses.length);
   const taskCount = useAppStore(
@@ -679,6 +682,44 @@ export default function Sidebar({
             onClick={() => onNavigate(l.page)} // ← esto es lo que falta
           />
         ))}
+      </div>
+
+      {/* ── Logout ── */}
+      <div style={{ padding: "0 10px 6px" }}>
+        <button
+          onClick={signOut}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            width: "100%",
+            padding: "8px 10px",
+            fontSize: 12,
+            fontWeight: 600,
+            color: "var(--text-faint)",
+            background: "none",
+            border: "1px solid transparent",
+            borderRadius: "var(--radius-md)",
+            cursor: "pointer",
+            transition: "all 120ms",
+            fontFamily: "inherit",
+          }}
+          onMouseEnter={(e) => {
+            const el = e.currentTarget as HTMLElement;
+            el.style.color = "var(--red)";
+            el.style.borderColor = "rgba(248,113,113,0.3)";
+            el.style.background = "rgba(248,113,113,0.08)";
+          }}
+          onMouseLeave={(e) => {
+            const el = e.currentTarget as HTMLElement;
+            el.style.color = "var(--text-faint)";
+            el.style.borderColor = "transparent";
+            el.style.background = "none";
+          }}
+        >
+          <LogOut size={14} />
+          Cerrar sesión
+        </button>
       </div>
 
       {/* ── Botón de tema (fijo al fondo) ── */}
