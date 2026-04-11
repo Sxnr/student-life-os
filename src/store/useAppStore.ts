@@ -1,15 +1,13 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
+import { supabase } from "../lib/supabase";
 import type {
   Course,
-  CourseColor,
   Task,
   TaskStatus,
-  TaskPriority,
   TodoItem,
   Reminder,
-  ReminderUrgency,
   CalendarEvent,
   TimetableSlot,
   GoalItem,
@@ -19,7 +17,6 @@ import type {
   FlashDeck,
   FlashCard,
   Resource,
-  ResourceType,
   StudyGroup,
   StudySession,
   RoadmapGoal,
@@ -44,45 +41,231 @@ import {
 } from "../data/defaults";
 import type { AccentColor, BaseTheme } from "../types";
 
+// ─── Mappers DB → Store ──────────────────────────────────────────────────────
+const fromDB = {
+  course: (r: any): Course => ({
+    id: r.id,
+    name: r.name,
+    code: r.code,
+    color: r.color,
+    progress: r.progress,
+    thumb: r.thumb,
+    pendingTasks: r.pending_tasks,
+  }),
+  task: (r: any): Task => ({
+    id: r.id,
+    name: r.name,
+    subject: r.subject,
+    due: r.due,
+    status: r.status,
+    priority: r.priority,
+  }),
+  reminder: (r: any): Reminder => ({
+    id: r.id,
+    title: r.title,
+    date: r.date,
+    urgency: r.urgency,
+  }),
+  slot: (r: any): TimetableSlot => ({
+    id: r.id,
+    start: r.start,
+    end: r.end,
+    Mon: r.mon,
+    Tue: r.tue,
+    Wed: r.wed,
+    Thu: r.thu,
+    Fri: r.fri,
+    Sat: r.sat,
+  }),
+  deck: (r: any, cards: any[]): FlashDeck => ({
+    id: r.id,
+    name: r.name,
+    subject: r.subject,
+    color: r.color,
+    cards: cards.filter((c) => c.deck_id === r.id).map(fromDB.card),
+  }),
+  card: (r: any): FlashCard => ({
+    id: r.id,
+    front: r.front,
+    back: r.back,
+    known: r.known,
+  }),
+  goal: (r: any, ms: any[]): RoadmapGoal => ({
+    id: r.id,
+    title: r.title,
+    category: r.category ?? "academic",
+    color: r.color,
+    milestones: ms.filter((m) => m.goal_id === r.id).map(fromDB.milestone),
+  }),
+  milestone: (r: any): Milestone => ({
+    id: r.id,
+    title: r.title,
+    description: r.description ?? "",
+    category: r.category ?? "academic",
+    status: r.status ?? "todo",
+    dueDate: r.due_date ?? "",
+    order: r.order ?? 0,
+  }),
+  profile: (r: any): PortfolioProfile => ({
+    name: r.name,
+    title: r.title,
+    bio: r.bio,
+    location: r.location,
+    email: r.email,
+    github: r.github,
+    linkedin: r.linkedin,
+    photoUrl: r.photo_url,
+  }),
+  skill: (r: any): Skill => ({
+    id: r.id,
+    name: r.name,
+    level: r.level,
+    category: r.category,
+  }),
+  project: (r: any): PortfolioProject => ({
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    techStack: r.tech_stack,
+    githubUrl: r.github_url,
+    demoUrl: r.demo_url,
+    featured: r.featured,
+    status: r.status,
+    year: r.year,
+  }),
+  edu: (r: any): Education => ({
+    id: r.id,
+    institution: r.institution,
+    degree: r.degree,
+    field: r.field,
+    startYear: r.start_year,
+    endYear: r.end_year,
+    current: r.current,
+  }),
+  group: (r: any): StudyGroup => ({
+    id: r.id,
+    name: r.name,
+    subject: r.subject,
+    description: r.description ?? "",
+    members: r.members,
+    nextSession: r.next_session,
+    color: r.color,
+    sessions: [],
+  }),
+};
+
+// ─── Mappers Store → DB ──────────────────────────────────────────────────────
+const toDB = {
+  course: (d: Partial<Course>) => {
+    const r: any = { ...d };
+    if ("pendingTasks" in r) {
+      r.pending_tasks = r.pendingTasks;
+      delete r.pendingTasks;
+    }
+    return r;
+  },
+  project: (d: Partial<PortfolioProject>) => {
+    const r: any = { ...d };
+    if ("techStack" in r) {
+      r.tech_stack = r.techStack;
+      delete r.techStack;
+    }
+    if ("githubUrl" in r) {
+      r.github_url = r.githubUrl;
+      delete r.githubUrl;
+    }
+    if ("demoUrl" in r) {
+      r.demo_url = r.demoUrl;
+      delete r.demoUrl;
+    }
+    return r;
+  },
+  edu: (d: Partial<Education>) => {
+    const r: any = { ...d };
+    if ("startYear" in r) {
+      r.start_year = r.startYear;
+      delete r.startYear;
+    }
+    if ("endYear" in r) {
+      r.end_year = r.endYear;
+      delete r.endYear;
+    }
+    return r;
+  },
+  group: (d: Partial<StudyGroup>) => {
+    const r: any = { ...d };
+    if ("nextSession" in r) {
+      r.next_session = r.nextSession;
+      delete r.nextSession;
+    }
+    delete r.sessions;
+    return r;
+  },
+  profile: (d: Partial<PortfolioProfile>) => {
+    const r: any = { ...d };
+    if ("photoUrl" in r) {
+      r.photo_url = r.photoUrl;
+      delete r.photoUrl;
+    }
+    return r;
+  },
+  slot: (d: Partial<TimetableSlot>) => ({
+    ...(d.start !== undefined && { start: d.start }),
+    ...(d.end !== undefined && { end: d.end }),
+    ...(d.Mon !== undefined && { mon: d.Mon }),
+    ...(d.Tue !== undefined && { tue: d.Tue }),
+    ...(d.Wed !== undefined && { wed: d.Wed }),
+    ...(d.Thu !== undefined && { thu: d.Thu }),
+    ...(d.Fri !== undefined && { fri: d.Fri }),
+    ...(d.Sat !== undefined && { sat: d.Sat }),
+  }),
+};
+
+// ─── Interface ───────────────────────────────────────────────────────────────
 interface AppState {
-  // ── Courses ──────────────────────────────────────────────────────
+  // Auth
+  userId: string | null;
+  setUserId: (id: string | null) => void;
+  initFromDB: () => Promise<void>;
+
+  // Courses
   courses: Course[];
   addCourse: (data: Omit<Course, "id">) => void;
   updateCourse: (id: string, data: Partial<Omit<Course, "id">>) => void;
   deleteCourse: (id: string) => void;
 
-  // ── Tasks ────────────────────────────────────────────────────────
+  // Tasks
   tasks: Task[];
   addTask: (data: Omit<Task, "id">) => void;
   updateTask: (id: string, data: Partial<Omit<Task, "id">>) => void;
   deleteTask: (id: string) => void;
   setTaskStatus: (id: string, status: TaskStatus) => void;
 
-  // ── Todos ────────────────────────────────────────────────────────
+  // Todos (local)
   todos: TodoItem[];
   addTodo: (text: string) => void;
   toggleTodo: (id: string) => void;
   deleteTodo: (id: string) => void;
 
-  // ── Reminders ────────────────────────────────────────────────────
+  // Reminders
   reminders: Reminder[];
   addReminder: (data: Omit<Reminder, "id">) => void;
   deleteReminder: (id: string) => void;
 
-  // ── Wheel of Life ────────────────────────────────────────────────
+  // Wheel of Life (local)
   wheelLabels: string[];
   wheelValues: number[];
   updateWheelValue: (index: number, value: number) => void;
   updateWheelLabel: (index: number, label: string) => void;
 
-  // ── Goals ────────────────────────────────────────────────────────
+  // Goals (local)
   goals: GoalItem[];
   addGoal: (goal: GoalItem) => void;
   updateGoal: (id: string, progress: number) => void;
   updateGoalFull: (id: string, data: Partial<Omit<GoalItem, "id">>) => void;
   deleteGoal: (id: string) => void;
 
-  // ── Timetable ────────────────────────────────────────────────────
+  // Timetable
   timetable: TimetableSlot[];
   updateSlot: (
     id: string,
@@ -93,12 +276,12 @@ interface AppState {
   addTimetableSlot: (slot: Omit<TimetableSlot, "id">) => void;
   deleteTimetableSlot: (id: string) => void;
 
-  // ── Time Tracker ─────────────────────────────────────────────────────
+  // Time Tracker (local)
   timeEntries: TimeEntry[];
   addTimeEntry: (entry: Omit<TimeEntry, "id">) => void;
   deleteTimeEntry: (id: string) => void;
 
-  // ── Grade Tracker ─────────────────────────────────────────────────────
+  // Grade Tracker (local)
   subjectGrades: SubjectGrades[];
   initSubjectGrades: (subject: string) => void;
   deleteSubjectGrades: (id: string) => void;
@@ -110,18 +293,19 @@ interface AppState {
   ) => void;
   deleteGradeItem: (subjectId: string, itemId: string) => void;
 
-  // ── Calendar Events ──────────────────────────────────────────────
+  // Calendar Events (local)
   events: CalendarEvent[];
   addEvent: (data: Omit<CalendarEvent, "id">) => void;
   updateEvent: (id: string, data: Partial<Omit<CalendarEvent, "id">>) => void;
   deleteEvent: (id: string) => void;
 
+  // Theme (local)
   accentColor: AccentColor;
   baseTheme: BaseTheme;
   setAccentColor: (c: AccentColor) => void;
   setBaseTheme: (t: BaseTheme) => void;
 
-  // ── Flashcards ────────────────────────────────────────────────────────
+  // Flashcards
   flashDecks: FlashDeck[];
   addFlashDeck: (deck: Omit<FlashDeck, "id" | "cards">) => void;
   deleteFlashDeck: (id: string) => void;
@@ -131,21 +315,21 @@ interface AppState {
   resetDeck: (deckId: string) => void;
   setCardKnown: (deckId: string, cardId: string, known: boolean) => void;
 
-  // ── Recursos ─────────────────────────────────────────────────────────
+  // Resources (local)
   resources: Resource[];
   addResource: (r: Omit<Resource, "id" | "addedAt">) => void;
   deleteResource: (id: string) => void;
   toggleStarred: (id: string) => void;
   updateResource: (id: string, data: Partial<Resource>) => void;
 
-  // ── Study Groups ──────────────────────────────────────────────────────
+  // Study Groups
   studyGroups: StudyGroup[];
   addStudyGroup: (g: Omit<StudyGroup, "id" | "sessions">) => void;
   deleteStudyGroup: (id: string) => void;
   addStudySession: (groupId: string, s: Omit<StudySession, "id">) => void;
   updateStudyGroup: (id: string, data: Partial<StudyGroup>) => void;
 
-  // ── Roadmap ───────────────────────────────────────────────────────────
+  // Roadmap
   roadmapGoals: RoadmapGoal[];
   addRoadmapGoal: (g: Omit<RoadmapGoal, "id" | "milestones">) => void;
   deleteRoadmapGoal: (id: string) => void;
@@ -157,7 +341,7 @@ interface AppState {
   ) => void;
   deleteMilestone: (goalId: string, milestoneId: string) => void;
 
-  // ── Portfolio ─────────────────────────────────────────────────────────
+  // Portfolio
   portfolio: PortfolioProfile;
   updatePortfolio: (data: Partial<PortfolioProfile>) => void;
   skills: Skill[];
@@ -173,36 +357,127 @@ interface AppState {
   deleteEducation: (id: string) => void;
 }
 
+// ─── Store ───────────────────────────────────────────────────────────────────
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      // ── Courses ────────────────────────────────────────────────
+      // ── Auth ────────────────────────────────────────────────────────────────
+      userId: null,
+      setUserId: (id) => set({ userId: id }),
+
+      initFromDB: async () => {
+        const uid = get().userId;
+        if (!uid) return;
+
+        const [
+          { data: courses },
+          { data: tasks },
+          { data: reminders },
+          { data: slots },
+          { data: decks },
+          { data: cards },
+          { data: goals },
+          { data: milestones },
+          { data: profile },
+          { data: skills },
+          { data: projects },
+          { data: edu },
+          { data: groups },
+        ] = await Promise.all([
+          supabase.from("courses").select("*").eq("user_id", uid),
+          supabase.from("tasks").select("*").eq("user_id", uid),
+          supabase.from("reminders").select("*").eq("user_id", uid),
+          supabase.from("timetable_slots").select("*").eq("user_id", uid),
+          supabase.from("flash_decks").select("*").eq("user_id", uid),
+          supabase.from("flash_cards").select("*").eq("user_id", uid),
+          supabase.from("roadmap_goals").select("*").eq("user_id", uid),
+          supabase.from("milestones").select("*").eq("user_id", uid),
+          supabase
+            .from("portfolio_profile")
+            .select("*")
+            .eq("user_id", uid)
+            .maybeSingle(),
+          supabase.from("skills").select("*").eq("user_id", uid),
+          supabase.from("portfolio_projects").select("*").eq("user_id", uid),
+          supabase.from("education").select("*").eq("user_id", uid),
+          supabase.from("study_groups").select("*").eq("user_id", uid),
+        ]);
+
+        set({
+          courses: courses?.length ? courses.map(fromDB.course) : get().courses,
+          tasks: tasks?.length ? tasks.map(fromDB.task) : get().tasks,
+          reminders: reminders?.length
+            ? reminders.map(fromDB.reminder)
+            : get().reminders,
+          timetable: slots?.length ? slots.map(fromDB.slot) : get().timetable,
+          flashDecks: decks?.length
+            ? decks.map((d) => fromDB.deck(d, cards ?? []))
+            : get().flashDecks,
+          roadmapGoals: goals?.length
+            ? goals.map((g) => fromDB.goal(g, milestones ?? []))
+            : get().roadmapGoals,
+          portfolio: profile ? fromDB.profile(profile) : get().portfolio,
+          skills: skills?.length ? skills.map(fromDB.skill) : get().skills,
+          portfolioProjects: projects?.length
+            ? projects.map(fromDB.project)
+            : get().portfolioProjects,
+          education: edu?.length ? edu.map(fromDB.edu) : get().education,
+          studyGroups: groups?.length
+            ? groups.map(fromDB.group)
+            : get().studyGroups,
+        });
+      },
+
+      // ── Courses ─────────────────────────────────────────────────────────────
       courses: DEFAULT_COURSES,
-      addCourse: (data) =>
-        set((s) => ({ courses: [...s.courses, { ...data, id: nanoid() }] })),
-      updateCourse: (id, data) =>
+      addCourse: (data) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ courses: [...s.courses, { ...data, id }] }));
+        if (uid)
+          supabase
+            .from("courses")
+            .insert({ ...toDB.course({ ...data, id }), user_id: uid });
+      },
+      updateCourse: (id, data) => {
         set((s) => ({
           courses: s.courses.map((c) => (c.id === id ? { ...c, ...data } : c)),
-        })),
-      deleteCourse: (id) =>
-        set((s) => ({ courses: s.courses.filter((c) => c.id !== id) })),
+        }));
+        if (get().userId)
+          supabase.from("courses").update(toDB.course(data)).eq("id", id);
+      },
+      deleteCourse: (id) => {
+        set((s) => ({ courses: s.courses.filter((c) => c.id !== id) }));
+        supabase.from("courses").delete().eq("id", id);
+      },
 
-      // ── Tasks ──────────────────────────────────────────────────
+      // ── Tasks ────────────────────────────────────────────────────────────────
       tasks: DEFAULT_TASKS,
-      addTask: (data) =>
-        set((s) => ({ tasks: [...s.tasks, { ...data, id: nanoid() }] })),
-      updateTask: (id, data) =>
+      addTask: (data) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ tasks: [...s.tasks, { ...data, id }] }));
+        if (uid) supabase.from("tasks").insert({ ...data, id, user_id: uid });
+      },
+      updateTask: (id, data) => {
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...data } : t)),
-        })),
-      deleteTask: (id) =>
-        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
-      setTaskStatus: (id, status) =>
+        }));
+        if (get().userId) supabase.from("tasks").update(data).eq("id", id);
+      },
+      deleteTask: (id) => {
+        set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
+        supabase.from("tasks").delete().eq("id", id);
+      },
+      setTaskStatus: (id, status) => {
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
-        })),
+        }));
+        if (get().userId)
+          supabase.from("tasks").update({ status }).eq("id", id);
+      },
 
-      // ── Todos ──────────────────────────────────────────────────
+      // ── Todos (local) ────────────────────────────────────────────────────────
       todos: DEFAULT_TODOS,
       addTodo: (text) =>
         set((s) => ({
@@ -217,16 +492,21 @@ export const useAppStore = create<AppState>()(
       deleteTodo: (id) =>
         set((s) => ({ todos: s.todos.filter((t) => t.id !== id) })),
 
-      // ── Reminders ──────────────────────────────────────────────
+      // ── Reminders ────────────────────────────────────────────────────────────
       reminders: DEFAULT_REMINDERS,
-      addReminder: (data) =>
-        set((s) => ({
-          reminders: [...s.reminders, { ...data, id: nanoid() }],
-        })),
-      deleteReminder: (id) =>
-        set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) })),
+      addReminder: (data) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ reminders: [...s.reminders, { ...data, id }] }));
+        if (uid)
+          supabase.from("reminders").insert({ ...data, id, user_id: uid });
+      },
+      deleteReminder: (id) => {
+        set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) }));
+        supabase.from("reminders").delete().eq("id", id);
+      },
 
-      // ── Wheel ──────────────────────────────────────────────────
+      // ── Wheel (local) ────────────────────────────────────────────────────────
       wheelLabels: DEFAULT_WHEEL_LABELS,
       wheelValues: DEFAULT_WHEEL_VALUES,
       updateWheelValue: (index, value) =>
@@ -235,7 +515,6 @@ export const useAppStore = create<AppState>()(
           next[index] = value;
           return { wheelValues: next };
         }),
-
       updateWheelLabel: (index, label) =>
         set((s) => {
           const next = [...s.wheelLabels];
@@ -243,7 +522,7 @@ export const useAppStore = create<AppState>()(
           return { wheelLabels: next };
         }),
 
-      // ── Goals ──────────────────────────────────────────────────
+      // ── Goals (local) ────────────────────────────────────────────────────────
       goals: DEFAULT_GOALS,
       addGoal: (goal) => set((s) => ({ goals: [...s.goals, goal] })),
       updateGoal: (id, progress) =>
@@ -257,30 +536,48 @@ export const useAppStore = create<AppState>()(
       deleteGoal: (id) =>
         set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
 
-      // ── Timetable ──────────────────────────────────────────────
+      // ── Timetable ────────────────────────────────────────────────────────────
       timetable: DEFAULT_TIMETABLE,
-      updateSlot: (id, day, value) =>
+      updateSlot: (id, day, value) => {
         set((s) => ({
-          timetable: s.timetable.map((row) =>
-            row.id === id ? { ...row, [day]: value } : row,
+          timetable: s.timetable.map((r) =>
+            r.id === id ? { ...r, [day]: value } : r,
           ),
-        })),
-      updateSlotTimes: (id, start, end) =>
+        }));
+        if (get().userId)
+          supabase
+            .from("timetable_slots")
+            .update(toDB.slot({ [day]: value }))
+            .eq("id", id);
+      },
+      updateSlotTimes: (id, start, end) => {
         set((s) => ({
           timetable: s.timetable
-            .map((row) => (row.id === id ? { ...row, start, end } : row))
+            .map((r) => (r.id === id ? { ...r, start, end } : r))
             .sort((a, b) => a.start.localeCompare(b.start)),
-        })),
-      addTimetableSlot: (slot) =>
+        }));
+        if (get().userId)
+          supabase.from("timetable_slots").update({ start, end }).eq("id", id);
+      },
+      addTimetableSlot: (slot) => {
+        const id = nanoid();
+        const uid = get().userId;
         set((s) => ({
-          timetable: [...s.timetable, { ...slot, id: nanoid() }].sort((a, b) =>
+          timetable: [...s.timetable, { ...slot, id }].sort((a, b) =>
             a.start.localeCompare(b.start),
           ),
-        })),
-      deleteTimetableSlot: (id) =>
-        set((s) => ({ timetable: s.timetable.filter((r) => r.id !== id) })),
+        }));
+        if (uid)
+          supabase
+            .from("timetable_slots")
+            .insert({ ...toDB.slot(slot), id, user_id: uid });
+      },
+      deleteTimetableSlot: (id) => {
+        set((s) => ({ timetable: s.timetable.filter((r) => r.id !== id) }));
+        supabase.from("timetable_slots").delete().eq("id", id);
+      },
 
-      // Time Tracker
+      // ── Time Tracker (local) ─────────────────────────────────────────────────
       timeEntries: DEFAULT_TIME_ENTRIES,
       addTimeEntry: (entry) =>
         set((s) => ({
@@ -289,7 +586,7 @@ export const useAppStore = create<AppState>()(
       deleteTimeEntry: (id) =>
         set((s) => ({ timeEntries: s.timeEntries.filter((e) => e.id !== id) })),
 
-      // Grade Tracker
+      // ── Grade Tracker (local) ─────────────────────────────────────────────────
       subjectGrades: DEFAULT_SUBJECT_GRADES,
       initSubjectGrades: (subject) =>
         set((s) => {
@@ -341,7 +638,7 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
-      // ── Calendar Events ────────────────────────────────────────
+      // ── Calendar Events (local) ──────────────────────────────────────────────
       events: DEFAULT_EVENTS,
       addEvent: (data) =>
         set((s) => ({ events: [...s.events, { ...data, id: nanoid() }] })),
@@ -352,39 +649,60 @@ export const useAppStore = create<AppState>()(
       deleteEvent: (id) =>
         set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
 
+      // ── Theme (local) ────────────────────────────────────────────────────────
       accentColor: "lime" as AccentColor,
       baseTheme: "dark" as BaseTheme,
       setAccentColor: (c) => set({ accentColor: c }),
       setBaseTheme: (t) => set({ baseTheme: t }),
 
-      // ── Flashcards ────────────────────────────────────────────────────────
+      // ── Flashcards ───────────────────────────────────────────────────────────
       flashDecks: [],
-      addFlashDeck: (deck) =>
+      addFlashDeck: (deck) => {
+        const id = nanoid();
+        const uid = get().userId;
         set((s) => ({
-          flashDecks: [...s.flashDecks, { ...deck, id: nanoid(), cards: [] }],
-        })),
-      deleteFlashDeck: (id) =>
-        set((s) => ({ flashDecks: s.flashDecks.filter((d) => d.id !== id) })),
-      addFlashCard: (deckId, card) =>
+          flashDecks: [...s.flashDecks, { ...deck, id, cards: [] }],
+        }));
+        if (uid)
+          supabase.from("flash_decks").insert({ ...deck, id, user_id: uid });
+      },
+      deleteFlashDeck: (id) => {
+        set((s) => ({ flashDecks: s.flashDecks.filter((d) => d.id !== id) }));
+        supabase.from("flash_decks").delete().eq("id", id);
+      },
+      addFlashCard: (deckId, card) => {
+        const id = nanoid();
+        const uid = get().userId;
         set((s) => ({
           flashDecks: s.flashDecks.map((d) =>
             d.id === deckId
-              ? {
-                  ...d,
-                  cards: [...d.cards, { ...card, id: nanoid(), known: false }],
-                }
+              ? { ...d, cards: [...d.cards, { ...card, id, known: false }] }
               : d,
           ),
-        })),
-      deleteFlashCard: (deckId, cardId) =>
+        }));
+        if (uid)
+          supabase.from("flash_cards").insert({
+            ...card,
+            id,
+            deck_id: deckId,
+            user_id: uid,
+            known: false,
+          });
+      },
+      deleteFlashCard: (deckId, cardId) => {
         set((s) => ({
           flashDecks: s.flashDecks.map((d) =>
             d.id === deckId
               ? { ...d, cards: d.cards.filter((c) => c.id !== cardId) }
               : d,
           ),
-        })),
-      toggleKnown: (deckId, cardId) =>
+        }));
+        supabase.from("flash_cards").delete().eq("id", cardId);
+      },
+      toggleKnown: (deckId, cardId) => {
+        const card = get()
+          .flashDecks.find((d) => d.id === deckId)
+          ?.cards.find((c) => c.id === cardId);
         set((s) => ({
           flashDecks: s.flashDecks.map((d) =>
             d.id === deckId
@@ -396,16 +714,28 @@ export const useAppStore = create<AppState>()(
                 }
               : d,
           ),
-        })),
-      resetDeck: (deckId) =>
+        }));
+        if (get().userId && card)
+          supabase
+            .from("flash_cards")
+            .update({ known: !card.known })
+            .eq("id", cardId);
+      },
+      resetDeck: (deckId) => {
         set((s) => ({
           flashDecks: s.flashDecks.map((d) =>
             d.id === deckId
               ? { ...d, cards: d.cards.map((c) => ({ ...c, known: false })) }
               : d,
           ),
-        })),
-      setCardKnown: (deckId, cardId, known) =>
+        }));
+        if (get().userId)
+          supabase
+            .from("flash_cards")
+            .update({ known: false })
+            .eq("deck_id", deckId);
+      },
+      setCardKnown: (deckId, cardId, known) => {
         set((s) => ({
           flashDecks: s.flashDecks.map((d) =>
             d.id === deckId
@@ -417,9 +747,12 @@ export const useAppStore = create<AppState>()(
                 }
               : d,
           ),
-        })),
+        }));
+        if (get().userId)
+          supabase.from("flash_cards").update({ known }).eq("id", cardId);
+      },
 
-      // ── Recursos ─────────────────────────────────────────────────────────
+      // ── Resources (local) ────────────────────────────────────────────────────
       resources: [],
       addResource: (r) =>
         set((s) => ({
@@ -447,28 +780,88 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
-      // ── Roadmap ───────────────────────────────────────────────────────────
-      roadmapGoals: [],
-      addRoadmapGoal: (g) =>
+      // ── Study Groups ──────────────────────────────────────────────────────────
+      studyGroups: [],
+      addStudyGroup: (g) => {
+        const id = nanoid();
+        const uid = get().userId;
         set((s) => ({
-          roadmapGoals: [
-            ...s.roadmapGoals,
-            { ...g, id: nanoid(), milestones: [] },
-          ],
-        })),
-      deleteRoadmapGoal: (id) =>
+          studyGroups: [...s.studyGroups, { ...g, id, sessions: [] }],
+        }));
+        if (uid)
+          supabase
+            .from("study_groups")
+            .insert({ ...toDB.group({ ...g, id }), user_id: uid });
+      },
+      deleteStudyGroup: (id) => {
+        set((s) => ({ studyGroups: s.studyGroups.filter((g) => g.id !== id) }));
+        supabase.from("study_groups").delete().eq("id", id);
+      },
+      addStudySession: (groupId, s_) =>
         set((s) => ({
-          roadmapGoals: s.roadmapGoals.filter((g) => g.id !== id),
-        })),
-      addMilestone: (goalId, m) =>
-        set((s) => ({
-          roadmapGoals: s.roadmapGoals.map((g) =>
-            g.id === goalId
-              ? { ...g, milestones: [...g.milestones, { ...m, id: nanoid() }] }
+          studyGroups: s.studyGroups.map((g) =>
+            g.id === groupId
+              ? { ...g, sessions: [...g.sessions, { ...s_, id: nanoid() }] }
               : g,
           ),
         })),
-      updateMilestone: (goalId, milestoneId, data) =>
+      updateStudyGroup: (id, data) => {
+        set((s) => ({
+          studyGroups: s.studyGroups.map((g) =>
+            g.id === id ? { ...g, ...data } : g,
+          ),
+        }));
+        if (get().userId)
+          supabase.from("study_groups").update(toDB.group(data)).eq("id", id);
+      },
+
+      // ── Roadmap ───────────────────────────────────────────────────────────────
+      roadmapGoals: [],
+      addRoadmapGoal: (g) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({
+          roadmapGoals: [...s.roadmapGoals, { ...g, id, milestones: [] }],
+        }));
+        if (uid)
+          supabase.from("roadmap_goals").insert({
+            id,
+            user_id: uid,
+            title: g.title,
+            category: g.category ?? "academic",
+            color: g.color,
+          });
+      },
+      deleteRoadmapGoal: (id) => {
+        set((s) => ({
+          roadmapGoals: s.roadmapGoals.filter((g) => g.id !== id),
+        }));
+        supabase.from("roadmap_goals").delete().eq("id", id);
+      },
+      addMilestone: (goalId, m) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({
+          roadmapGoals: s.roadmapGoals.map((g) =>
+            g.id === goalId
+              ? { ...g, milestones: [...g.milestones, { ...m, id }] }
+              : g,
+          ),
+        }));
+        if (uid)
+          supabase.from("milestones").insert({
+            id,
+            goal_id: goalId,
+            user_id: uid,
+            title: m.title,
+            description: m.description ?? "",
+            category: m.category ?? "academic",
+            status: m.status ?? "todo",
+            due_date: m.dueDate ?? "",
+            order: m.order ?? 0,
+          });
+      },
+      updateMilestone: (goalId, milestoneId, data) => {
         set((s) => ({
           roadmapGoals: s.roadmapGoals.map((g) =>
             g.id === goalId
@@ -480,8 +873,11 @@ export const useAppStore = create<AppState>()(
                 }
               : g,
           ),
-        })),
-      deleteMilestone: (goalId, milestoneId) =>
+        }));
+        if (get().userId)
+          supabase.from("milestones").update(data).eq("id", milestoneId);
+      },
+      deleteMilestone: (goalId, milestoneId) => {
         set((s) => ({
           roadmapGoals: s.roadmapGoals.map((g) =>
             g.id === goalId
@@ -491,9 +887,11 @@ export const useAppStore = create<AppState>()(
                 }
               : g,
           ),
-        })),
+        }));
+        supabase.from("milestones").delete().eq("id", milestoneId);
+      },
 
-      // ── Portfolio ─────────────────────────────────────────────────────
+      // ── Portfolio ─────────────────────────────────────────────────────────────
       portfolio: {
         name: "",
         title: "",
@@ -504,69 +902,84 @@ export const useAppStore = create<AppState>()(
         linkedin: "",
         photoUrl: "",
       },
-      updatePortfolio: (data) =>
-        set((s) => ({ portfolio: { ...s.portfolio, ...data } })),
+      updatePortfolio: (data) => {
+        set((s) => ({ portfolio: { ...s.portfolio, ...data } }));
+        const uid = get().userId;
+        if (uid)
+          supabase
+            .from("portfolio_profile")
+            .upsert(
+              { ...toDB.profile(data), user_id: uid },
+              { onConflict: "user_id" },
+            );
+      },
 
       skills: [],
-      addSkill: (s_) =>
-        set((s) => ({ skills: [...s.skills, { ...s_, id: nanoid() }] })),
-      deleteSkill: (id) =>
-        set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) })),
-      updateSkill: (id, data) =>
+      addSkill: (s_) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ skills: [...s.skills, { ...s_, id }] }));
+        if (uid) supabase.from("skills").insert({ ...s_, id, user_id: uid });
+      },
+      deleteSkill: (id) => {
+        set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) }));
+        supabase.from("skills").delete().eq("id", id);
+      },
+      updateSkill: (id, data) => {
         set((s) => ({
           skills: s.skills.map((sk) =>
             sk.id === id ? { ...sk, ...data } : sk,
           ),
-        })),
+        }));
+        if (get().userId) supabase.from("skills").update(data).eq("id", id);
+      },
 
       portfolioProjects: [],
-      addPortfolioProject: (p) =>
+      addPortfolioProject: (p) => {
+        const id = nanoid();
+        const uid = get().userId;
         set((s) => ({
-          portfolioProjects: [...s.portfolioProjects, { ...p, id: nanoid() }],
-        })),
-      deletePortfolioProject: (id) =>
+          portfolioProjects: [...s.portfolioProjects, { ...p, id }],
+        }));
+        if (uid)
+          supabase
+            .from("portfolio_projects")
+            .insert({ ...toDB.project({ ...p, id }), user_id: uid });
+      },
+      deletePortfolioProject: (id) => {
         set((s) => ({
           portfolioProjects: s.portfolioProjects.filter((p) => p.id !== id),
-        })),
-      updatePortfolioProject: (id, data) =>
+        }));
+        supabase.from("portfolio_projects").delete().eq("id", id);
+      },
+      updatePortfolioProject: (id, data) => {
         set((s) => ({
           portfolioProjects: s.portfolioProjects.map((p) =>
             p.id === id ? { ...p, ...data } : p,
           ),
-        })),
+        }));
+        if (get().userId)
+          supabase
+            .from("portfolio_projects")
+            .update(toDB.project(data))
+            .eq("id", id);
+      },
 
       education: [],
-      addEducation: (e) =>
-        set((s) => ({ education: [...s.education, { ...e, id: nanoid() }] })),
-      deleteEducation: (id) =>
-        set((s) => ({ education: s.education.filter((e) => e.id !== id) })),
-
-      // ── Study Groups ──────────────────────────────────────────────────────
-      studyGroups: [],
-      addStudyGroup: (g) =>
-        set((s) => ({
-          studyGroups: [...s.studyGroups, { ...g, id: nanoid(), sessions: [] }],
-        })),
-      deleteStudyGroup: (id) =>
-        set((s) => ({ studyGroups: s.studyGroups.filter((g) => g.id !== id) })),
-      addStudySession: (groupId, s_) =>
-        set((s) => ({
-          studyGroups: s.studyGroups.map((g) =>
-            g.id === groupId
-              ? { ...g, sessions: [...g.sessions, { ...s_, id: nanoid() }] }
-              : g,
-          ),
-        })),
-      updateStudyGroup: (id, data) =>
-        set((s) => ({
-          studyGroups: s.studyGroups.map((g) =>
-            g.id === id ? { ...g, ...data } : g,
-          ),
-        })),
+      addEducation: (e) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ education: [...s.education, { ...e, id }] }));
+        if (uid)
+          supabase
+            .from("education")
+            .insert({ ...toDB.edu({ ...e, id }), user_id: uid });
+      },
+      deleteEducation: (id) => {
+        set((s) => ({ education: s.education.filter((e) => e.id !== id) }));
+        supabase.from("education").delete().eq("id", id);
+      },
     }),
-    {
-      name: "student-life-os",
-      storage: createJSONStorage(() => localStorage),
-    },
+    { name: "student-life-os", storage: createJSONStorage(() => localStorage) },
   ),
 );

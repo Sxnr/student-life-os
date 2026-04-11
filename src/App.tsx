@@ -1,4 +1,3 @@
-// src/App.tsx
 import { useState } from 'react'
 import AppLayout         from './components/layout/AppLayout'
 import OverviewPage      from './pages/OverviewPage'
@@ -14,29 +13,43 @@ import RecursosPage    from './pages/RecursosPage'
 import StudyGroupsPage from './pages/StudyGroupsPage'
 import RoadmapPage   from './pages/RoadmapPage'
 import PortfolioPage from './pages/PortfolioPage'
+import { useAuth } from './hooks/useAuth'
+import AuthPage from './pages/AuthPage'
+import { useSync } from './hooks/useSync'
 
 export default function App() {
-  const [currentPage,   setCurrentPage]   = useState<Page>('overview')
-  const [activeAction,  setActiveAction]  = useState<string | null>(null)
+  const [currentPage,  setCurrentPage]  = useState<Page>('overview')
+  const [activeAction, setActiveAction] = useState<string | null>(null)
+  const { user, loading } = useAuth()
+
+  useSync()
+
+  useTheme()
+
+  const page: Record<Page, React.ReactNode> = {
+    overview:      <OverviewPage />,
+    courses:       <CoursesPage />,
+    tasks:         <TasksPage />,
+    calendar:      <CalendarPage />,
+    academic:      <AcademicPage />,
+    flashcards:    <FlashcardsPage />,
+    recursos:      <RecursosPage />,
+    'study-groups': <StudyGroupsPage />,
+    roadmap:       <RoadmapPage />,
+    portfolio:     <PortfolioPage />,
+  }
 
   function handleQuickAction(action: string) {
     setActiveAction(action)
   }
-  useTheme() // Hook para aplicar el tema seleccionado en toda la app
 
-  const page: Record<Page, React.ReactNode> = {
-    overview: <OverviewPage />,
-    courses:  <CoursesPage  />,
-    tasks:    <TasksPage />,
-    calendar: <CalendarPage />,
-    academic: <AcademicPage />,
-    flashcards: <FlashcardsPage />,
-    recursos: <RecursosPage />,
-    'study-groups': <StudyGroupsPage />,
-    roadmap: <RoadmapPage />,
-    portfolio: <PortfolioPage />,
-    
-  }
+  if (loading) return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
+      <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>Cargando...</div>
+    </div>
+  )
+
+  if (!user) return <AuthPage />
 
   return (
     <>
@@ -48,7 +61,6 @@ export default function App() {
         {page[currentPage]}
       </AppLayout>
 
-      {/* Quick Actions conectadas al sidebar */}
       {activeAction && (
         <QuickActionModal
           action={activeAction}
