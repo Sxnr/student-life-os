@@ -1,0 +1,239 @@
+export type CourseColor = 'green' | 'blue' | 'purple' | 'amber' | 'red' | 'cyan'
+
+export interface Course {
+  id: string
+  name: string
+  code: string
+  color: CourseColor
+  progress: number        // 0-100
+  thumb: string           // URL de imagen
+  pendingTasks: number
+}
+
+export type TaskStatus = 'done' | 'progress' | 'pending' | 'overdue' | 'review'
+export type TaskPriority = 'high' | 'medium' | 'low'
+
+export interface Task {
+  id: string
+  name: string
+  subject: string
+  status: TaskStatus
+  priority: TaskPriority
+  due: string
+}
+
+export interface TodoItem {
+  id: string
+  text: string
+  done: boolean
+}
+
+export type ReminderUrgency = 'urgent' | 'soon' | 'normal'
+
+export interface Reminder {
+  id: string
+  title: string
+  date: string
+  urgency: ReminderUrgency
+}
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  date: string         // formato "YYYY-MM-DD"
+  color: string        // 'green' | 'blue' | 'red' | 'amber' | 'purple'
+  description?: string
+}
+
+export type AssignmentStatus = 'todo' | 'progress' | 'review' | 'done'
+
+export interface Assignment {
+  id: string
+  name: string
+  subject: string
+  due: string
+  status: AssignmentStatus
+}
+
+export interface GoalItem {
+  id:       string
+  label:    string
+  progress: number
+  color:    string
+  target?:  number   // valor objetivo (ej: 100 horas, nota 6.0)
+  unit?:    string   // ej: '%', 'hrs', 'pts'
+}
+
+
+export type AccentColor =
+  | 'lime' | 'emerald' | 'teal' | 'cyan' | 'sky'
+  | 'blue' | 'indigo' | 'purple' | 'pink' | 'rose'
+  | 'orange' | 'amber'
+
+export type BaseTheme = 'dark' | 'midnight' | 'warm' | 'slate'
+
+export interface TimetableSlot {
+  id:    string
+  start: string
+  end:   string
+  Mon:   string
+  Tue:   string
+  Wed:   string
+  Thu:   string
+  Fri:   string
+  Sat:   string
+}
+
+// ── Time Tracker ──────────────────────────────────────────────────────
+export interface TimeEntry {
+  id:       string
+  subject:  string
+  date:     string    // 'YYYY-MM-DD'
+  duration: number    // segundos
+  note:     string
+}
+
+// ── Grade Tracker ─────────────────────────────────────────────────────
+export interface GradeItem {
+  id:       string
+  name:     string
+  score:    number
+  maxScore: number
+  weight:   number   // porcentaje 0-100
+}
+
+export interface SubjectGrades {
+  id:           string
+  subject:      string
+  items:        GradeItem[]
+  passingGrade: number   // 4.0 por defecto (escala chilena)
+  maxGrade:     number   // 7.0 por defecto
+}
+
+export type Page =
+  | 'overview'
+  | 'courses'
+  | 'tasks'
+  | 'calendar'
+  | 'academic'
+  | 'flashcards'
+  | 'recursos'
+  | 'study-groups'
+  | 'roadmap'      // ← nuevo
+  | 'portfolio'
+
+// ── Flashcards ────────────────────────────────────────────────────────
+export interface FlashCard {
+  id:    string
+  front: string
+  back:  string
+  known: boolean
+}
+
+export interface FlashDeck {
+  id:      string
+  name:    string
+  subject: string
+  color:   string
+  cards:   FlashCard[]
+}
+
+// ── Recursos ──────────────────────────────────────────────────────────
+export type ResourceType = 'video' | 'article' | 'book' | 'doc' | 'tool' | 'other'
+
+export interface Resource {
+  id:       string
+  title:    string
+  url:      string
+  type:     ResourceType
+  subject:  string
+  notes:    string
+  starred:  boolean
+  addedAt:  string   // 'YYYY-MM-DD'
+}
+
+// ── Study Groups ──────────────────────────────────────────────────────
+export interface StudySession {
+  id:       string
+  date:     string
+  duration: number   // minutos
+  notes:    string
+}
+
+export interface StudyGroup {
+  id:          string
+  name:        string
+  subject:     string
+  color:       string
+  members:     string[]
+  sessions:    StudySession[]
+  description: string
+  nextSession: string   // 'YYYY-MM-DD' o ''
+}
+
+// ── Roadmap ───────────────────────────────────────────────────────────
+export type MilestoneStatus   = 'todo' | 'in-progress' | 'done'
+export type MilestoneCategory = 'academic' | 'personal' | 'career' | 'project'
+
+export interface Milestone {
+  id:          string
+  title:       string
+  description: string
+  category:    MilestoneCategory
+  status:      MilestoneStatus
+  dueDate:     string
+  order:       number
+}
+
+export interface RoadmapGoal {
+  id:         string
+  title:      string
+  category:   MilestoneCategory
+  color:      string
+  milestones: Milestone[]
+}
+
+// ── Portfolio ─────────────────────────────────────────────────────────
+export type SkillLevel    = 'beginner' | 'intermediate' | 'advanced' | 'expert'
+export type SkillCategory = 'frontend' | 'backend' | 'devops' | 'database' | 'tools' | 'other'
+export type ProjectStatus = 'active' | 'completed' | 'paused'
+
+export interface Skill {
+  id:       string
+  name:     string
+  level:    SkillLevel
+  category: SkillCategory
+}
+
+export interface PortfolioProject {
+  id:          string
+  name:        string
+  description: string
+  techStack:   string[]
+  githubUrl:   string
+  demoUrl:     string
+  featured:    boolean
+  status:      ProjectStatus
+  year:        string
+}
+
+export interface Education {
+  id:          string
+  institution: string
+  degree:      string
+  field:       string
+  startYear:   string
+  endYear:     string
+  current:     boolean
+}
+
+export interface PortfolioProfile {
+  name:        string
+  title:       string
+  bio:         string
+  location:    string
+  email:       string
+  github:      string
+  linkedin:    string
+  photoUrl:    string
+}

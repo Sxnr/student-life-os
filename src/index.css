@@ -1,0 +1,105 @@
+/* src/index.css */
+@import "tailwindcss";
+
+/* ── Variables ───────────────────────────────────────────────────── */
+:root {
+  --sidebar-w: 210px;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* Superficies */
+  --bg:        #0f0e0d;
+  --surface:   #161614;
+  --surface-2: #1c1b19;
+  --surface-3: #232220;
+  --surface-4: #2d2c2a;
+
+  /* Bordes */
+  --border:    #272523;
+  --border-2:  #343230;
+
+  /* Textos */
+  --text:       #cdccca;
+  --text-muted: #797876;
+  --text-faint: #4e4d4b;
+
+  /* Acento verde */
+  --accent:      rgba(132,204,22,0.95);
+  --accent-dim:  rgba(132,204,22,0.35);
+  --accent-glow: rgba(132,204,22,0.07);
+
+  /* Semánticos */
+  --red:    #f87171;
+  --amber:  #fbbf24;
+  --blue:   #60a5fa;
+  --purple: #a78bfa;
+
+  /* Radio */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+/* ── Reset base ──────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100dvh;
+  font-family: 'Inter', 'Helvetica Neue', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+img, picture, video, canvas, svg {
+  display: block;
+  max-width: 100%;
+}
+
+input, button, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+button { cursor: pointer; }
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-faint);
+}
+
+/* Selección */
+::selection {
+  background: rgba(132,204,22,0.2);
+  color: var(--text);
+}
+
+/* Focus */
+:focus-visible {
+  outline: 2px solid var(--accent-dim);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Scrollbar en Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}

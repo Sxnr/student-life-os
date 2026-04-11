@@ -1,0 +1,39 @@
+// src/components/layout/AppLayout.tsx
+import Sidebar, { type Page } from './SideBar'
+
+interface AppLayoutProps {
+  children: React.ReactNode
+  currentPage: Page
+  onNavigate: (page: Page) => void
+  onQuickAction: (action: string) => void
+}
+
+export default function AppLayout({
+  children,
+  currentPage,
+  onNavigate,
+  onQuickAction,
+}: AppLayoutProps) {
+  return (
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'var(--sidebar-w) 1fr',
+      height: '100dvh',
+      overflow: 'hidden',
+    }}>
+      <Sidebar
+        currentPage={currentPage}
+        onNavigate={onNavigate}
+        onQuickAction={onQuickAction}
+      />
+      <main style={{
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        display: 'flex',
+        flexDirection: 'column',
+      }}>
+        {children}
+      </main>
+    </div>
+  )
+}
