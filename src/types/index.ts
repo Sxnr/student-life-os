@@ -74,7 +74,7 @@ export type BaseTheme = 'dark' | 'midnight' | 'warm' | 'slate'
 
 export interface TimetableSlot {
   id:    string
-  start: string
+  time: string
   end:   string
   Mon:   string
   Tue:   string

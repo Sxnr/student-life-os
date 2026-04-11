@@ -26,13 +26,13 @@ export const ASSIGNMENTS: Assignment[] = [
 ]
 
 export const TIMETABLE: TimetableSlot[] = [
-  { time:'08:00', Mon:'CS-401',  Tue:'',       Wed:'ALG-302', Thu:'',       Fri:'DS-205',  Sat:'' },
-  { time:'09:00', Mon:'CS-401',  Tue:'DB-201', Wed:'ALG-302', Thu:'DB-201', Fri:'DS-205',  Sat:'' },
-  { time:'10:00', Mon:'',        Tue:'DB-201', Wed:'',        Thu:'DB-201', Fri:'',        Sat:'' },
-  { time:'11:00', Mon:'ALG-302', Tue:'SW-303', Wed:'',        Thu:'SW-303', Fri:'',        Sat:'' },
-  { time:'14:00', Mon:'',        Tue:'',       Wed:'CS-401',  Thu:'',       Fri:'SW-303',  Sat:'DS-205' },
-  { time:'15:00', Mon:'DS-205',  Tue:'',       Wed:'CS-401',  Thu:'',       Fri:'SW-303',  Sat:'DS-205' },
-  { time:'16:00', Mon:'DS-205',  Tue:'PHY-202',Wed:'',        Thu:'PHY-202',Fri:'',        Sat:'' },
+  { id:'s1', time:'08:00', end:'09:00', Mon:'CS-401',  Tue:'',        Wed:'ALG-302', Thu:'',        Fri:'DS-205',  Sat:'' },
+  { id:'s2', time:'09:00', end:'10:00', Mon:'CS-401',  Tue:'DB-201',  Wed:'ALG-302', Thu:'DB-201',  Fri:'DS-205',  Sat:'' },
+  { id:'s3', time:'10:00', end:'11:00', Mon:'',        Tue:'DB-201',  Wed:'',        Thu:'DB-201',  Fri:'',        Sat:'' },
+  { id:'s4', time:'11:00', end:'12:00', Mon:'ALG-302', Tue:'SW-303',  Wed:'',        Thu:'SW-303',  Fri:'',        Sat:'' },
+  { id:'s5', time:'14:00', end:'15:00', Mon:'',        Tue:'',        Wed:'CS-401',  Thu:'',        Fri:'SW-303',  Sat:'DS-205' },
+  { id:'s6', time:'15:00', end:'16:00', Mon:'DS-205',  Tue:'',        Wed:'CS-401',  Thu:'',        Fri:'SW-303',  Sat:'DS-205' },
+  { id:'s7', time:'16:00', end:'17:00', Mon:'DS-205',  Tue:'PHY-202', Wed:'',        Thu:'PHY-202', Fri:'',        Sat:'' },
 ]
 
 export const WHEEL_DATA = {

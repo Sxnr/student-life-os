@@ -1,5 +1,6 @@
 // src/components/layout/AppLayout.tsx
-import Sidebar, { type Page } from './SideBar'
+import Sidebar from './SideBar'
+import type { Page } from '../../types'
 
 interface AppLayoutProps {
   children: React.ReactNode
