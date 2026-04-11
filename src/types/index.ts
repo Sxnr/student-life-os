@@ -73,15 +73,15 @@ export type AccentColor =
 export type BaseTheme = 'dark' | 'midnight' | 'warm' | 'slate'
 
 export interface TimetableSlot {
-  id:    string
-  time: string
-  end:   string
-  Mon:   string
-  Tue:   string
-  Wed:   string
-  Thu:   string
-  Fri:   string
-  Sat:   string
+  id: string
+  start: string   // ← era "time", cámbialo a "start"
+  end: string
+  Mon: string
+  Tue: string
+  Wed: string
+  Thu: string
+  Fri: string
+  Sat: string
 }
 
 // ── Time Tracker ──────────────────────────────────────────────────────
