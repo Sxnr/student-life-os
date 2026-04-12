@@ -7,10 +7,20 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    // Timeout de seguridad: si getSession tarda más de 5s, desbloquea la app
+    const timeout = setTimeout(() => setLoading(false), 5000);
+
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        setUser(session?.user ?? null);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+      });
 
     const {
       data: { subscription },
@@ -18,7 +28,10 @@ export function useAuth() {
       setUser(session?.user ?? null);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      clearTimeout(timeout);
+    };
   }, []);
 
   const signUp = async (email: string, password: string) => {
