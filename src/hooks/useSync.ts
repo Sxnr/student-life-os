@@ -2,6 +2,148 @@ import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
 
+async function migrateLocalToSupabase(uid: string) {
+  // Revisar si el usuario ya tiene datos en Supabase (no migrar si ya existen)
+  const { data: existing } = await supabase
+    .from('courses')
+    .select('id')
+    .eq('user_id', uid)
+    .limit(1)
+
+  if (existing && existing.length > 0) return // Ya tiene datos, no migrar
+
+  const store = useAppStore.getState()
+  const ops: any[] = []
+
+  if (store.courses.length)
+    ops.push(supabase.from('courses').insert(
+      store.courses.map(c => ({
+        id: c.id, name: c.name, code: c.code, color: c.color,
+        progress: c.progress, thumb: c.thumb,
+        pending_tasks: c.pendingTasks, user_id: uid,
+      }))
+    ))
+
+  if (store.tasks.length)
+    ops.push(supabase.from('tasks').insert(
+      store.tasks.map(t => ({ ...t, user_id: uid }))
+    ))
+
+  if (store.reminders.length)
+    ops.push(supabase.from('reminders').insert(
+      store.reminders.map(r => ({ ...r, user_id: uid }))
+    ))
+
+  if (store.timetable.length)
+    ops.push(supabase.from('timetable_slots').insert(
+      store.timetable.map(s => ({
+        id: s.id, start: s.start, end: s.end,
+        mon: s.Mon, tue: s.Tue, wed: s.Wed,
+        thu: s.Thu, fri: s.Fri, sat: s.Sat, user_id: uid,
+      }))
+    ))
+
+  if (store.flashDecks.length) {
+    ops.push(supabase.from('flash_decks').insert(
+      store.flashDecks.map(d => ({
+        id: d.id, name: d.name, subject: d.subject, color: d.color, user_id: uid,
+      }))
+    ))
+    const allCards = store.flashDecks.flatMap(d =>
+      d.cards.map(c => ({ ...c, deck_id: d.id, user_id: uid }))
+    )
+    if (allCards.length)
+      ops.push(supabase.from('flash_cards').insert(allCards))
+  }
+
+  if (store.roadmapGoals.length) {
+    ops.push(supabase.from('roadmap_goals').insert(
+      store.roadmapGoals.map(g => ({
+        id: g.id, title: g.title, category: g.category, color: g.color, user_id: uid,
+      }))
+    ))
+    const allMilestones = store.roadmapGoals.flatMap(g =>
+      g.milestones.map(m => ({
+        id: m.id, title: m.title, description: m.description,
+        category: m.category, status: m.status,
+        due_date: m.dueDate, order: m.order,
+        goal_id: g.id, user_id: uid,
+      }))
+    )
+    if (allMilestones.length)
+      ops.push(supabase.from('milestones').insert(allMilestones))
+  }
+
+  if (store.skills.length)
+    ops.push(supabase.from('skills').insert(
+      store.skills.map(s => ({ ...s, user_id: uid }))
+    ))
+
+  if (store.portfolioProjects.length)
+    ops.push(supabase.from('portfolio_projects').insert(
+      store.portfolioProjects.map(p => ({
+        id: p.id, name: p.name, description: p.description,
+        tech_stack: p.techStack, github_url: p.githubUrl,
+        demo_url: p.demoUrl, featured: p.featured,
+        status: p.status, year: p.year, user_id: uid,
+      }))
+    ))
+
+  if (store.education.length)
+    ops.push(supabase.from('education').insert(
+      store.education.map(e => ({
+        id: e.id, institution: e.institution, degree: e.degree,
+        field: e.field, start_year: e.startYear,
+        end_year: e.endYear, current: e.current, user_id: uid,
+      }))
+    ))
+
+  if (store.studyGroups.length)
+    ops.push(supabase.from('study_groups').insert(
+      store.studyGroups.map(g => ({
+        id: g.id, name: g.name, subject: g.subject,
+        description: g.description, members: g.members,
+        next_session: g.nextSession, color: g.color, user_id: uid,
+      }))
+    ))
+
+  if (store.habits.length)
+    ops.push(supabase.from('habits').insert(
+      store.habits.map(h => ({ ...h, user_id: uid }))
+    ))
+
+  if (store.workouts.length)
+    ops.push(supabase.from('workout_sessions').insert(
+      store.workouts.map(w => ({ ...w, user_id: uid }))
+    ))
+
+  if (store.sleepEntries.length)
+    ops.push(supabase.from('sleep_entries').insert(
+      store.sleepEntries.map(s => ({
+        id: s.id, date: s.date, bedtime: s.bedtime,
+        wake_time: s.wakeTime, quality: s.quality,
+        notes: s.notes, user_id: uid,
+      }))
+    ))
+
+  if (store.transactions.length)
+    ops.push(supabase.from('transactions').insert(
+      store.transactions.map(t => ({ ...t, user_id: uid }))
+    ))
+
+  if (store.diaryEntries.length)
+    ops.push(supabase.from('diary_entries').insert(
+      store.diaryEntries.map(e => ({ ...e, user_id: uid }))
+    ))
+
+  if (store.gratitudeEntries.length)
+    ops.push(supabase.from('gratitude_entries').insert(
+      store.gratitudeEntries.map(e => ({ ...e, user_id: uid }))
+    ))
+
+  await Promise.all(ops)
+}
+
 export function useSync() {
   const setUserId  = useAppStore(s => s.setUserId)
   const initFromDB = useAppStore(s => s.initFromDB)
@@ -14,14 +156,20 @@ export function useSync() {
       }
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setUserId(session.user.id)
-        initFromDB()
-      } else {
-        setUserId(null)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (session?.user) {
+          setUserId(session.user.id)
+          // Solo en el primer login: migrar datos locales antes de cargar DB
+          if (event === 'SIGNED_IN') {
+            await migrateLocalToSupabase(session.user.id)
+          }
+          initFromDB()
+        } else {
+          setUserId(null)
+        }
       }
-    })
+    )
 
     return () => subscription.unsubscribe()
   }, [])
