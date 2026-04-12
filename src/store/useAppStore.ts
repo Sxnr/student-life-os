@@ -462,7 +462,6 @@ export const useAppStore = create<AppState>()(
           { data: projects },
           { data: edu },
           { data: groups },
-          // ── Personal Life ──────────────────────────────
           { data: habits },
           { data: workouts },
           { data: sleepEntries },
@@ -487,7 +486,6 @@ export const useAppStore = create<AppState>()(
           supabase.from("portfolio_projects").select("*").eq("user_id", uid),
           supabase.from("education").select("*").eq("user_id", uid),
           supabase.from("study_groups").select("*").eq("user_id", uid),
-          // ── Personal Life ──────────────────────────────
           supabase.from("habits").select("*").eq("user_id", uid),
           supabase.from("workout_sessions").select("*").eq("user_id", uid),
           supabase.from("sleep_entries").select("*").eq("user_id", uid),
@@ -557,7 +555,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteCourse: (id) => {
         set((s) => ({ courses: s.courses.filter((c) => c.id !== id) }));
-        supabase.from("courses").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("courses").delete().eq("id", id);
       },
 
       // ── Tasks ────────────────────────────────────────────────────────────────
@@ -576,7 +575,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteTask: (id) => {
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
-        supabase.from("tasks").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("tasks").delete().eq("id", id);
       },
       setTaskStatus: (id, status) => {
         set((s) => ({
@@ -612,7 +612,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteReminder: (id) => {
         set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) }));
-        supabase.from("reminders").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("reminders").delete().eq("id", id);
       },
 
       // ── Wheel (local) ────────────────────────────────────────────────────────
@@ -683,7 +684,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteTimetableSlot: (id) => {
         set((s) => ({ timetable: s.timetable.filter((r) => r.id !== id) }));
-        supabase.from("timetable_slots").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("timetable_slots").delete().eq("id", id);
       },
 
       // ── Time Tracker (local) ─────────────────────────────────────────────────
@@ -772,19 +774,13 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           flashDecks: [...s.flashDecks, { ...deck, id, cards: [] }],
         }));
-        if (uid) {
-          supabase
-            .from("flash_decks")
-            .insert({ ...deck, id, user_id: uid })
-            .then(({ data, error }) => {
-              // ← agrega esto
-              console.log("insert result:", data, error);
-            });
-        }
+        if (uid)
+          supabase.from("flash_decks").insert({ ...deck, id, user_id: uid });
       },
       deleteFlashDeck: (id) => {
         set((s) => ({ flashDecks: s.flashDecks.filter((d) => d.id !== id) }));
-        supabase.from("flash_decks").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("flash_decks").delete().eq("id", id);
       },
       addFlashCard: (deckId, card) => {
         const id = nanoid();
@@ -813,9 +809,9 @@ export const useAppStore = create<AppState>()(
               : d,
           ),
         }));
-        supabase.from("flash_cards").delete().eq("id", cardId);
+        if (get().userId)
+          supabase.from("flash_cards").delete().eq("id", cardId);
       },
-      // ✦ NUEVO: editar frente/reverso de una carta
       editFlashCard: (deckId, cardId, data) => {
         set((s) => ({
           flashDecks: s.flashDecks.map((d) =>
@@ -931,7 +927,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteStudyGroup: (id) => {
         set((s) => ({ studyGroups: s.studyGroups.filter((g) => g.id !== id) }));
-        supabase.from("study_groups").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("study_groups").delete().eq("id", id);
       },
       addStudySession: (groupId, s_) =>
         set((s) => ({
@@ -972,7 +969,8 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           roadmapGoals: s.roadmapGoals.filter((g) => g.id !== id),
         }));
-        supabase.from("roadmap_goals").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("roadmap_goals").delete().eq("id", id);
       },
       addMilestone: (goalId, m) => {
         const id = nanoid();
@@ -1024,7 +1022,8 @@ export const useAppStore = create<AppState>()(
               : g,
           ),
         }));
-        supabase.from("milestones").delete().eq("id", milestoneId);
+        if (get().userId)
+          supabase.from("milestones").delete().eq("id", milestoneId);
       },
 
       // ── Portfolio ─────────────────────────────────────────────────────────────
@@ -1059,7 +1058,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteSkill: (id) => {
         set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) }));
-        supabase.from("skills").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("skills").delete().eq("id", id);
       },
       updateSkill: (id, data) => {
         set((s) => ({
@@ -1086,7 +1086,8 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           portfolioProjects: s.portfolioProjects.filter((p) => p.id !== id),
         }));
-        supabase.from("portfolio_projects").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("portfolio_projects").delete().eq("id", id);
       },
       updatePortfolioProject: (id, data) => {
         set((s) => ({
@@ -1113,10 +1114,11 @@ export const useAppStore = create<AppState>()(
       },
       deleteEducation: (id) => {
         set((s) => ({ education: s.education.filter((e) => e.id !== id) }));
-        supabase.from("education").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("education").delete().eq("id", id);
       },
 
-      // ── Personal Life (local) ─────────────────────────────────────────────
+      // ── Personal Life ─────────────────────────────────────────────────────
       habits: [],
       workouts: [],
       sleepEntries: [],
@@ -1152,7 +1154,6 @@ export const useAppStore = create<AppState>()(
                 : { ...h, completedDates: [...h.completedDates, date] },
           ),
         }));
-        // leer DESPUÉS del set para tener el valor actualizado
         const habit = get().habits.find((h) => h.id === id);
         if (get().userId && habit)
           supabase
@@ -1162,7 +1163,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteHabit: (id) => {
         set((s) => ({ habits: s.habits.filter((h) => h.id !== id) }));
-        supabase.from("habits").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("habits").delete().eq("id", id);
       },
 
       addWorkout: (w) => {
@@ -1174,7 +1176,8 @@ export const useAppStore = create<AppState>()(
       },
       deleteWorkout: (id) => {
         set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) }));
-        supabase.from("workout_sessions").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("workout_sessions").delete().eq("id", id);
       },
 
       addSleepEntry: (e) => {
@@ -1191,7 +1194,8 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           sleepEntries: s.sleepEntries.filter((e) => e.id !== id),
         }));
-        supabase.from("sleep_entries").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("sleep_entries").delete().eq("id", id);
       },
 
       addTransaction: (t) => {
@@ -1205,7 +1209,8 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           transactions: s.transactions.filter((t) => t.id !== id),
         }));
-        supabase.from("transactions").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("transactions").delete().eq("id", id);
       },
 
       addDiaryEntry: (e) => {
@@ -1219,7 +1224,8 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           diaryEntries: s.diaryEntries.filter((e) => e.id !== id),
         }));
-        supabase.from("diary_entries").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("diary_entries").delete().eq("id", id);
       },
 
       addGratitudeEntry: (e) => {
@@ -1235,7 +1241,8 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           gratitudeEntries: s.gratitudeEntries.filter((e) => e.id !== id),
         }));
-        supabase.from("gratitude_entries").delete().eq("id", id);
+        if (get().userId)
+          supabase.from("gratitude_entries").delete().eq("id", id);
       },
     }),
     { name: "student-life-os", storage: createJSONStorage(() => localStorage) },

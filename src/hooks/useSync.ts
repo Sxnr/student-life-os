@@ -2,15 +2,18 @@ import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
 
-async function migrateLocalToSupabase(uid: string) {
-  // Revisar si el usuario ya tiene datos en Supabase (no migrar si ya existen)
-  const { data: existing } = await supabase
-    .from('courses')
-    .select('id')
+// Verifica si el usuario tiene CUALQUIER dato real en Supabase
+async function userHasDataInDB(uid: string): Promise<boolean> {
+  const { count } = await supabase
+    .from('tasks')
+    .select('*', { count: 'exact', head: true })
     .eq('user_id', uid)
-    .limit(1)
+  return (count ?? 0) > 0
+}
 
-  if (existing && existing.length > 0) return // Ya tiene datos, no migrar
+async function migrateLocalToSupabase(uid: string) {
+  const hasData = await userHasDataInDB(uid)
+  if (hasData) return // Ya tiene datos reales, no migrar
 
   const store = useAppStore.getState()
   const ops: any[] = []
@@ -149,6 +152,7 @@ export function useSync() {
   const initFromDB = useAppStore(s => s.initFromDB)
 
   useEffect(() => {
+    // Carga inicial de sesión existente
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         setUserId(session.user.id)
@@ -160,7 +164,7 @@ export function useSync() {
       async (event, session) => {
         if (session?.user) {
           setUserId(session.user.id)
-          // Solo en el primer login: migrar datos locales antes de cargar DB
+          // Intentar migrar en cualquier SIGNED_IN — la función decide si hay que hacerlo
           if (event === 'SIGNED_IN') {
             await migrateLocalToSupabase(session.user.id)
           }
