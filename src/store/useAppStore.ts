@@ -158,6 +158,52 @@ const fromDB = {
     color: r.color,
     sessions: [],
   }),
+  habit: (r: any): Habit => ({
+    id: r.id,
+    name: r.name,
+    icon: r.icon,
+    color: r.color,
+    frequency: r.frequency,
+    completedDates: r.completed_dates ?? [],
+  }),
+  workout: (r: any): WorkoutSession => ({
+    id: r.id,
+    date: r.date,
+    type: r.type,
+    duration: r.duration,
+    exercises: r.exercises ?? [],
+    notes: r.notes ?? "",
+  }),
+  sleep: (r: any): SleepEntry => ({
+    id: r.id,
+    date: r.date,
+    bedtime: r.bedtime,
+    wakeTime: r.wake_time,
+    quality: r.quality,
+    notes: r.notes ?? "",
+  }),
+  transaction: (r: any): Transaction => ({
+    id: r.id,
+    date: r.date,
+    type: r.type,
+    category: r.category,
+    amount: r.amount,
+    description: r.description ?? "",
+  }),
+  diary: (r: any): DiaryEntry => ({
+    id: r.id,
+    date: r.date,
+    title: r.title,
+    content: r.content ?? "",
+    mood: r.mood,
+    tags: r.tags ?? [],
+  }),
+  gratitude: (r: any): GratitudeEntry => ({
+    id: r.id,
+    date: r.date,
+    items: r.items ?? [],
+    reflection: r.reflection ?? "",
+  }),
 };
 
 // ─── Mappers Store → DB ──────────────────────────────────────────────────────
@@ -416,6 +462,13 @@ export const useAppStore = create<AppState>()(
           { data: projects },
           { data: edu },
           { data: groups },
+          // ── Personal Life ──────────────────────────────
+          { data: habits },
+          { data: workouts },
+          { data: sleepEntries },
+          { data: transactions },
+          { data: diaryEntries },
+          { data: gratitudeEntries },
         ] = await Promise.all([
           supabase.from("courses").select("*").eq("user_id", uid),
           supabase.from("tasks").select("*").eq("user_id", uid),
@@ -434,6 +487,13 @@ export const useAppStore = create<AppState>()(
           supabase.from("portfolio_projects").select("*").eq("user_id", uid),
           supabase.from("education").select("*").eq("user_id", uid),
           supabase.from("study_groups").select("*").eq("user_id", uid),
+          // ── Personal Life ──────────────────────────────
+          supabase.from("habits").select("*").eq("user_id", uid),
+          supabase.from("workout_sessions").select("*").eq("user_id", uid),
+          supabase.from("sleep_entries").select("*").eq("user_id", uid),
+          supabase.from("transactions").select("*").eq("user_id", uid),
+          supabase.from("diary_entries").select("*").eq("user_id", uid),
+          supabase.from("gratitude_entries").select("*").eq("user_id", uid),
         ]);
 
         set({
@@ -458,6 +518,22 @@ export const useAppStore = create<AppState>()(
           studyGroups: groups?.length
             ? groups.map(fromDB.group)
             : get().studyGroups,
+          habits: habits?.length ? habits.map(fromDB.habit) : get().habits,
+          workouts: workouts?.length
+            ? workouts.map(fromDB.workout)
+            : get().workouts,
+          sleepEntries: sleepEntries?.length
+            ? sleepEntries.map(fromDB.sleep)
+            : get().sleepEntries,
+          transactions: transactions?.length
+            ? transactions.map(fromDB.transaction)
+            : get().transactions,
+          diaryEntries: diaryEntries?.length
+            ? diaryEntries.map(fromDB.diary)
+            : get().diaryEntries,
+          gratitudeEntries: gratitudeEntries?.length
+            ? gratitudeEntries.map(fromDB.gratitude)
+            : get().gratitudeEntries,
         });
       },
 
@@ -1048,9 +1124,22 @@ export const useAppStore = create<AppState>()(
       diaryEntries: [],
       gratitudeEntries: [],
 
-      addHabit: (h) =>
-        set((s) => ({ habits: [...s.habits, { ...h, id: nanoid() }] })),
-      toggleHabit: (id, date) =>
+      addHabit: (h) => {
+        const id = nanoid();
+        const uid = get().userId;
+        const { completedDates, ...rest } = h;
+        set((s) => ({ habits: [...s.habits, { ...h, id }] }));
+        if (uid)
+          supabase
+            .from("habits")
+            .insert({
+              ...rest,
+              id,
+              user_id: uid,
+              completed_dates: completedDates,
+            });
+      },
+      toggleHabit: (id, date) => {
         set((s) => ({
           habits: s.habits.map((h) =>
             h.id !== id
@@ -1062,50 +1151,92 @@ export const useAppStore = create<AppState>()(
                   }
                 : { ...h, completedDates: [...h.completedDates, date] },
           ),
-        })),
-      deleteHabit: (id) =>
-        set((s) => ({ habits: s.habits.filter((h) => h.id !== id) })),
+        }));
+        // leer DESPUÉS del set para tener el valor actualizado
+        const habit = get().habits.find((h) => h.id === id);
+        if (get().userId && habit)
+          supabase
+            .from("habits")
+            .update({ completed_dates: habit.completedDates })
+            .eq("id", id);
+      },
+      deleteHabit: (id) => {
+        set((s) => ({ habits: s.habits.filter((h) => h.id !== id) }));
+        supabase.from("habits").delete().eq("id", id);
+      },
 
-      addWorkout: (w) =>
-        set((s) => ({ workouts: [{ ...w, id: nanoid() }, ...s.workouts] })),
-      deleteWorkout: (id) =>
-        set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) })),
+      addWorkout: (w) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ workouts: [{ ...w, id }, ...s.workouts] }));
+        if (uid)
+          supabase.from("workout_sessions").insert({ ...w, id, user_id: uid });
+      },
+      deleteWorkout: (id) => {
+        set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) }));
+        supabase.from("workout_sessions").delete().eq("id", id);
+      },
 
-      addSleepEntry: (e) =>
-        set((s) => ({
-          sleepEntries: [{ ...e, id: nanoid() }, ...s.sleepEntries],
-        })),
-      deleteSleepEntry: (id) =>
+      addSleepEntry: (e) => {
+        const id = nanoid();
+        const uid = get().userId;
+        const { wakeTime, ...rest } = e;
+        set((s) => ({ sleepEntries: [{ ...e, id }, ...s.sleepEntries] }));
+        if (uid)
+          supabase
+            .from("sleep_entries")
+            .insert({ ...rest, id, user_id: uid, wake_time: wakeTime });
+      },
+      deleteSleepEntry: (id) => {
         set((s) => ({
           sleepEntries: s.sleepEntries.filter((e) => e.id !== id),
-        })),
+        }));
+        supabase.from("sleep_entries").delete().eq("id", id);
+      },
 
-      addTransaction: (t) =>
-        set((s) => ({
-          transactions: [{ ...t, id: nanoid() }, ...s.transactions],
-        })),
-      deleteTransaction: (id) =>
+      addTransaction: (t) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ transactions: [{ ...t, id }, ...s.transactions] }));
+        if (uid)
+          supabase.from("transactions").insert({ ...t, id, user_id: uid });
+      },
+      deleteTransaction: (id) => {
         set((s) => ({
           transactions: s.transactions.filter((t) => t.id !== id),
-        })),
+        }));
+        supabase.from("transactions").delete().eq("id", id);
+      },
 
-      addDiaryEntry: (e) =>
-        set((s) => ({
-          diaryEntries: [{ ...e, id: nanoid() }, ...s.diaryEntries],
-        })),
-      deleteDiaryEntry: (id) =>
+      addDiaryEntry: (e) => {
+        const id = nanoid();
+        const uid = get().userId;
+        set((s) => ({ diaryEntries: [{ ...e, id }, ...s.diaryEntries] }));
+        if (uid)
+          supabase.from("diary_entries").insert({ ...e, id, user_id: uid });
+      },
+      deleteDiaryEntry: (id) => {
         set((s) => ({
           diaryEntries: s.diaryEntries.filter((e) => e.id !== id),
-        })),
+        }));
+        supabase.from("diary_entries").delete().eq("id", id);
+      },
 
-      addGratitudeEntry: (e) =>
+      addGratitudeEntry: (e) => {
+        const id = nanoid();
+        const uid = get().userId;
         set((s) => ({
-          gratitudeEntries: [{ ...e, id: nanoid() }, ...s.gratitudeEntries],
-        })),
-      deleteGratitudeEntry: (id) =>
+          gratitudeEntries: [{ ...e, id }, ...s.gratitudeEntries],
+        }));
+        if (uid)
+          supabase.from("gratitude_entries").insert({ ...e, id, user_id: uid });
+      },
+      deleteGratitudeEntry: (id) => {
         set((s) => ({
           gratitudeEntries: s.gratitudeEntries.filter((e) => e.id !== id),
-        })),
+        }));
+        supabase.from("gratitude_entries").delete().eq("id", id);
+      },
     }),
     { name: "student-life-os", storage: createJSONStorage(() => localStorage) },
   ),
