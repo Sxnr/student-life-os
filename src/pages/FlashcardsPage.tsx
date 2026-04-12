@@ -1,18 +1,19 @@
 import { useState } from "react";
+import * as pdfjsLib from "pdfjs-dist";
 import {
   Plus,
   Trash2,
   RotateCcw,
   ChevronLeft,
-  ChevronRight,
   BookOpen,
-  Check,
-  X,
+  Pencil,
 } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
 import type { FlashDeck, FlashCard } from "../types";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 const DECK_COLORS = [
   "#84cc16",
@@ -211,6 +212,65 @@ function NewCardModal({
   );
 }
 
+// ── Modal editar carta ────────────────────────────────────────────
+function EditCardModal({
+  card,
+  deckId,
+  onClose,
+}: {
+  card: FlashCard;
+  deckId: string;
+  onClose: () => void;
+}) {
+  const editFlashCard = useAppStore((s) => s.editFlashCard);
+  const [front, setFront] = useState(card.front);
+  const [back, setBack] = useState(card.back);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!front.trim() || !back.trim()) return;
+    editFlashCard(deckId, card.id, { front: front.trim(), back: back.trim() });
+    onClose();
+  }
+
+  return (
+    <Modal title="Editar carta" onClose={onClose} width={440}>
+      <form
+        onSubmit={handleSubmit}
+        style={{ display: "flex", flexDirection: "column", gap: 14 }}
+      >
+        <Input
+          label="Frente (pregunta)"
+          required
+          value={front}
+          onChange={(e) => setFront(e.target.value)}
+        />
+        <Input
+          label="Reverso (respuesta)"
+          required
+          value={back}
+          onChange={(e) => setBack(e.target.value)}
+        />
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 4,
+          }}
+        >
+          <Button variant="ghost" type="button" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="primary" type="submit">
+            Guardar cambios
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 // ── Modo estudio ──────────────────────────────────────────────────
 function StudyMode({
   deck,
@@ -222,8 +282,6 @@ function StudyMode({
   const setCardKnown = useAppStore((s) => s.setCardKnown);
   const resetDeck = useAppStore((s) => s.resetDeck);
 
-  // Usamos solo las cartas que NO están marcadas como sabidas
-  // para poder re-estudiar solo las pendientes
   const allCards = deck.cards;
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -236,15 +294,12 @@ function StudyMode({
   const card = allCards[index];
 
   function handleAnswer(known: boolean) {
-    // Setea el valor EXACTO — no invierte
     setCardKnown(deck.id, card.id, known);
-
     const newResults = {
       known: results.known + (known ? 1 : 0),
       unknown: results.unknown + (known ? 0 : 1),
     };
     setResults(newResults);
-
     if (index + 1 >= allCards.length) {
       setFinished(true);
     } else {
@@ -351,7 +406,6 @@ function StudyMode({
               {results.unknown} a repasar
             </span>
           </div>
-          {/* Barra de resultado */}
           <div
             style={{
               height: 8,
@@ -475,7 +529,7 @@ function StudyMode({
             )}
           </div>
 
-          {/* Botones — solo aparecen después de revelar */}
+          {/* Botones */}
           <div style={{ height: 52, display: "flex", alignItems: "center" }}>
             {flipped ? (
               <div style={{ display: "flex", gap: 16 }}>
@@ -497,12 +551,10 @@ function StudyMode({
                     transition: "all 140ms",
                   }}
                   onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(248,113,113,0.22)")
+                    (e.currentTarget.style.background = "rgba(248,113,113,0.22)")
                   }
                   onMouseLeave={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(248,113,113,0.12)")
+                    (e.currentTarget.style.background = "rgba(248,113,113,0.12)")
                   }
                 >
                   ✗ No la sé
@@ -571,31 +623,72 @@ function GenerateModal({
   const addFlashCard = useAppStore((s) => s.addFlashCard);
 
   const [mode, setMode] = useState<"parse" | "ai">("parse");
+  const [inputType, setInputType] = useState<"text" | "file" | "url">("text");
   const [content, setContent] = useState("");
-  const [apiKey, setApiKey] = useState("");
+  const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<{ front: string; back: string }[]>([]);
   const [error, setError] = useState("");
 
-  // ── Parser inteligente (sin API) ──────────────────────────────────
-  function smartParse(text: string): { front: string; back: string }[] {
-    const lines = text
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const cards: { front: string; back: string }[] = [];
+  // ── Leer archivo ─────────────────────────────────────────────────
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
 
-    // Modo Q/A explícito:  Q: ... A: ...
+    if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
+      setLoading(true);
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        let text = "";
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const pageContent = await page.getTextContent();
+          text += pageContent.items.map((item: any) => item.str).join(" ") + "\n";
+        }
+        setContent(text.trim());
+      } catch {
+        setError("No se pudo leer el PDF. Intenta con TXT o MD.");
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      const reader = new FileReader();
+      reader.onload = (ev) => setContent((ev.target?.result as string) ?? "");
+      reader.readAsText(file);
+    }
+  }
+
+  // ── Scrape URL con Jina AI ────────────────────────────────────────
+  async function handleScrapeUrl() {
+    if (!url.trim()) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`https://r.jina.ai/${encodeURIComponent(url)}`);
+      const text = await res.text();
+      setContent(text.slice(0, 8000));
+      setInputType("text");
+    } catch {
+      setError("No se pudo extraer el contenido de la URL.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // ── Smart Parse ───────────────────────────────────────────────────
+  function smartParse(text: string): { front: string; back: string }[] {
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    const cards: { front: string; back: string }[] = [];
     for (let i = 0; i < lines.length; i++) {
       const qMatch = lines[i].match(/^[Qq][:\-]\s*(.+)/);
       const aMatch = lines[i + 1]?.match(/^[Aa][:\-]\s*(.+)/);
       if (qMatch && aMatch) {
         cards.push({ front: qMatch[1].trim(), back: aMatch[1].trim() });
-        i++; // saltar línea A
+        i++;
         continue;
       }
-
-      // Modo definición:  Término: definición  o  Término - definición  o  Término = definición
       const defMatch = lines[i].match(/^(.{3,40}?)\s*[:=\-–→]\s+(.{5,})$/);
       if (defMatch) {
         cards.push({
@@ -604,8 +697,6 @@ function GenerateModal({
         });
         continue;
       }
-
-      // Modo bullet con negrita:  **Término** descripción
       const boldMatch = lines[i].match(/^\*{1,2}(.+?)\*{1,2}\s+(.+)$/);
       if (boldMatch) {
         cards.push({
@@ -615,54 +706,99 @@ function GenerateModal({
         continue;
       }
     }
-
     return cards;
   }
 
-  // ── Generador con OpenAI ──────────────────────────────────────────
-  async function generateWithAI() {
-    if (!content.trim() || !apiKey.trim()) return;
+  // ── Generar con IA (con retry automático) ─────────────────────────
+  async function generateWithAI(attempt = 0) {
+    if (!content.trim()) return;
+    const key = import.meta.env.VITE_GROQ_API_KEY;
+    if (!key) {
+      setError("⚠️ Falta VITE_GROQ_API_KEY en el .env — reinicia el servidor");
+      return;
+    }
     setLoading(true);
-    setError("");
+    setError(attempt > 0 ? `Reintentando… (intento ${attempt + 1}/3)` : "");
+
     try {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${key}`,
         },
         body: JSON.stringify({
-          model: "gpt-4o-mini",
+          model: "llama-3.3-70b-versatile",
           messages: [
             {
               role: "system",
-              content: `Eres un generador de flashcards educativas. 
-Dado un texto o tema, genera entre 5 y 15 flashcards de estudio.
-Responde SOLO con JSON válido, sin markdown, en este formato exacto:
-[{"front":"pregunta clara","back":"respuesta concisa"}]
-Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas.`,
+              content: `Genera flashcards educativas. Responde SOLO con JSON sin markdown.
+IMPORTANTE: No uses comillas dentro del texto, usa solo caracteres simples.
+Formato exacto: [{"front":"pregunta","back":"respuesta"}]
+Entre 5 y 10 flashcards. Sin saltos de línea dentro de los valores.`,
             },
             {
               role: "user",
-              content: `Genera flashcards de estudio para este contenido:\n\n${content}`,
+              content: `Genera flashcards:\n\n${content.slice(0, 2000)}`,
             },
           ],
           temperature: 0.7,
-          max_tokens: 2000,
+          max_tokens: 1200,
         }),
       });
 
+      // ── Rate limit → espera y reintenta ──────────────────────────
+      if (res.status === 429) {
+        const err = await res.json();
+        const msg: string = err.error?.message ?? "";
+        const waitMatch = msg.match(/try again in ([\d.]+)s/i);
+        const waitSecs = waitMatch ? Math.ceil(parseFloat(waitMatch[1])) + 1 : 15;
+
+        if (attempt < 2) {
+          setError(`Rate limit — reintentando en ${waitSecs}s… (${attempt + 1}/3)`);
+          await new Promise((r) => setTimeout(r, waitSecs * 1000));
+          setLoading(false);
+          return generateWithAI(attempt + 1);
+        } else {
+          throw new Error(
+            "Rate limit alcanzado después de 3 intentos. Espera un momento e intenta de nuevo."
+          );
+        }
+      }
+
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.error?.message ?? "Error en la API");
+        throw new Error(err.error?.message ?? "Error en Groq");
       }
 
       const data = await res.json();
-      const text = data.choices[0].message.content.trim();
-      const cards = JSON.parse(text);
+      const raw = data.choices[0].message.content.trim();
 
-      if (!Array.isArray(cards))
-        throw new Error("Respuesta inválida de la API");
+      const jsonMatch = raw.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) throw new Error("No se encontró JSON en la respuesta");
+
+      const clean = jsonMatch[0]
+        .replace(/[\u0000-\u001F\u007F]/g, (c: string) =>
+          c === "\n" || c === "\r" || c === "\t" ? c : ""
+        )
+        .replace(/\\'/g, "'")
+        .replace(/\n/g, " ")
+        .replace(/\r/g, "");
+
+      let cards: { front: string; back: string }[];
+      try {
+        cards = JSON.parse(clean);
+      } catch {
+        const pairs = [
+          ...raw.matchAll(/"front"\s*:\s*"([^"]+)"\s*,\s*"back"\s*:\s*"([^"]+)"/g),
+        ];
+        if (pairs.length === 0)
+          throw new Error("No se pudo parsear la respuesta de la IA");
+        cards = pairs.map((m) => ({ front: m[1], back: m[2] }));
+      }
+
+      if (!Array.isArray(cards) || cards.length === 0)
+        throw new Error("Respuesta inválida");
       setPreview(cards);
     } catch (e: any) {
       setError(e.message ?? "Error desconocido");
@@ -673,11 +809,9 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
 
   function handleParse() {
     const cards = smartParse(content);
-    if (cards.length === 0) {
-      setError(
-        'No se detectaron pares pregunta/respuesta. Usa el formato "Término: definición" o "Q: pregunta / A: respuesta"',
-      );
-    } else {
+    if (cards.length === 0)
+      setError('No se detectaron pares. Usa "Término: definición" o "Q: / A:"');
+    else {
       setError("");
       setPreview(cards);
     }
@@ -696,7 +830,7 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
     <Modal
       title={`Generar flashcards — ${deck.name}`}
       onClose={onClose}
-      width={600}
+      width={620}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {/* Tabs modo */}
@@ -710,18 +844,14 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
             gap: 2,
           }}
         >
-          {(
-            [
-              { key: "parse", label: "✦ Smart Parse (sin API)" },
-              { key: "ai", label: "✦ Generar con IA" },
-            ] as const
-          ).map((t) => (
+          {(["parse", "ai"] as const).map((t) => (
             <button
-              key={t.key}
+              key={t}
               onClick={() => {
-                setMode(t.key);
+                setMode(t);
                 setPreview([]);
                 setError("");
+                setContent("");
               }}
               style={{
                 fontSize: 11,
@@ -732,100 +862,61 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
                 border: "none",
                 cursor: "pointer",
                 transition: "all 140ms",
-                background: mode === t.key ? "var(--surface-2)" : "transparent",
-                color: mode === t.key ? "var(--text)" : "var(--text-faint)",
-                boxShadow: mode === t.key ? "var(--shadow-sm)" : "none",
+                background: mode === t ? "var(--surface-2)" : "transparent",
+                color: mode === t ? "var(--text)" : "var(--text-faint)",
+                boxShadow: mode === t ? "var(--shadow-sm)" : "none",
               }}
             >
-              {t.label}
+              {t === "parse" ? "✦ Smart Parse (sin API)" : "✦ Generar con IA"}
             </button>
           ))}
         </div>
 
-        {/* Instrucciones */}
-        {mode === "parse" ? (
-          <div
-            style={{
-              background: "var(--surface-3)",
-              borderRadius: "var(--radius-md)",
-              padding: "10px 12px",
-              fontSize: 11,
-              color: "var(--text-muted)",
-              border: "1px solid var(--border)",
-            }}
-          >
-            <strong style={{ color: "var(--text)" }}>
-              Formatos soportados:
-            </strong>
-            <div
+        {/* Selector tipo de input */}
+        <div style={{ display: "flex", gap: 6 }}>
+          {(["text", "file", "url"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                setInputType(t);
+                setContent("");
+                setUrl("");
+                setError("");
+              }}
               style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "4px 16px",
-                marginTop: 6,
+                fontSize: 11,
+                padding: "4px 12px",
+                borderRadius: "var(--radius-sm)",
+                fontFamily: "inherit",
+                border:
+                  inputType === t
+                    ? "1px solid var(--accent-dim)"
+                    : "1px solid var(--border-2)",
+                background:
+                  inputType === t ? "var(--accent-glow)" : "var(--surface-3)",
+                color: inputType === t ? "var(--accent)" : "var(--text-muted)",
+                cursor: "pointer",
+                transition: "all 120ms",
               }}
             >
-              {[
-                ["Término: definición", 'Crea pregunta "¿Qué es…?"'],
-                ["Término - definición", 'Crea pregunta "¿Qué es…?"'],
-                ["Término = definición", 'Crea pregunta "¿Qué es…?"'],
-                [
-                  "Q: pregunta\\nA: respuesta",
-                  "Par pregunta/respuesta directo",
-                ],
-                ["**Término** descripción", "Texto con negrita (Markdown)"],
-              ].map(([fmt, desc]) => (
-                <div key={fmt}>
-                  <code style={{ fontSize: 10, color: "var(--accent)" }}>
-                    {fmt}
-                  </code>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      color: "var(--text-faint)",
-                      marginLeft: 5,
-                    }}
-                  >
-                    → {desc}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <Input
-              label="OpenAI API Key"
-              type="password"
-              placeholder="sk-..."
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              hint="Tu key no se guarda. Solo se usa para esta petición."
-            />
-          </div>
-        )}
+              {t === "text"
+                ? "📝 Texto"
+                : t === "file"
+                  ? "📄 Archivo (PDF/TXT)"
+                  : "🔗 URL"}
+            </button>
+          ))}
+        </div>
 
-        {/* Área de texto */}
-        <div>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: "var(--text-faint)",
-              marginBottom: 6,
-            }}
-          >
-            {mode === "parse"
-              ? "Contenido a parsear"
-              : "Tema o contenido para generar flashcards"}
-          </div>
+        {/* Input según tipo */}
+        {inputType === "text" && (
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={
               mode === "parse"
-                ? "Pega tu contenido aquí.\nEj:\nÁrbol AVL: Árbol BST balanceado por altura\nComplejidad: O(log n) para búsqueda, inserción y eliminación\nQ: ¿Qué es un árbol B+?\nA: Árbol de búsqueda con nodos de múltiples llaves"
-                : 'Describe el tema o pega el texto del que quieres generar flashcards.\nEj: "Complejidad algorítmica y notación Big-O" o pega directamente apuntes de clase.'
+                ? "Término: definición\nQ: pregunta\nA: respuesta"
+                : "Pega tus apuntes o describe el tema..."
             }
             rows={8}
             style={{
@@ -848,7 +939,121 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
               (e.currentTarget.style.borderColor = "var(--border)")
             }
           />
-        </div>
+        )}
+
+        {inputType === "file" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                padding: "24px",
+                border: "2px dashed var(--border-2)",
+                borderRadius: "var(--radius-lg)",
+                cursor: "pointer",
+                background: "var(--surface-3)",
+                transition: "all 150ms",
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.borderColor = "var(--accent-dim)")
+              }
+              onMouseLeave={(e) =>
+                (e.currentTarget.style.borderColor = "var(--border-2)")
+              }
+            >
+              <span style={{ fontSize: 28 }}>📄</span>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: "var(--text-muted)",
+                  fontWeight: 600,
+                }}
+              >
+                {loading
+                  ? "Leyendo archivo…"
+                  : "Haz clic para subir PDF, TXT o MD"}
+              </span>
+              <span style={{ fontSize: 10, color: "var(--text-faint)" }}>
+                Soporta: .pdf, .txt, .md, .csv
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.txt,.md,.csv"
+                onChange={handleFile}
+                style={{ display: "none" }}
+              />
+            </label>
+            {content && (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: "var(--text-faint)",
+                  background: "var(--surface-3)",
+                  padding: "8px 12px",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--border)",
+                }}
+              >
+                ✓ {content.length.toLocaleString()} caracteres extraídos
+              </div>
+            )}
+          </div>
+        )}
+
+        {inputType === "url" && (
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://es.wikipedia.org/wiki/..."
+              style={{
+                flex: 1,
+                padding: "8px 12px",
+                fontSize: 12,
+                background: "var(--surface-3)",
+                color: "var(--text)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+                outline: "none",
+                fontFamily: "inherit",
+              }}
+              onFocus={(e) =>
+                (e.currentTarget.style.borderColor = "var(--accent-dim)")
+              }
+              onBlur={(e) =>
+                (e.currentTarget.style.borderColor = "var(--border)")
+              }
+              onKeyDown={(e) => e.key === "Enter" && handleScrapeUrl()}
+            />
+            <Button
+              variant="primary"
+              onClick={handleScrapeUrl}
+              disabled={!url.trim() || loading}
+            >
+              {loading ? "Extrayendo…" : "Extraer"}
+            </Button>
+          </div>
+        )}
+
+        {/* Aviso contenido largo */}
+        {content.length > 2000 && mode === "ai" && (
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--text-faint)",
+              padding: "6px 10px",
+              background: "var(--surface-3)",
+              borderRadius: "var(--radius-sm)",
+              border: "1px solid var(--border)",
+            }}
+          >
+            ⚠️ Solo se enviarán los primeros 2,000 caracteres al modelo (
+            {content.length.toLocaleString()} total)
+          </div>
+        )}
 
         {/* Error */}
         {error && (
@@ -874,13 +1079,11 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
             </Button>
             <Button
               variant="primary"
-              onClick={mode === "parse" ? handleParse : generateWithAI}
-              disabled={
-                !content.trim() || loading || (mode === "ai" && !apiKey.trim())
-              }
+              onClick={mode === "parse" ? handleParse : () => generateWithAI()}
+              disabled={!content.trim() || loading}
             >
               {loading
-                ? "Generando…"
+                ? "Procesando…"
                 : mode === "parse"
                   ? "Parsear contenido"
                   : "Generar con IA"}
@@ -888,7 +1091,7 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
           </div>
         )}
 
-        {/* Preview de cartas generadas */}
+        {/* Preview */}
         {preview.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div
@@ -920,7 +1123,6 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
                 ← Volver a editar
               </button>
             </div>
-
             <div
               style={{
                 maxHeight: 300,
@@ -1000,7 +1202,6 @@ Las preguntas deben ser directas y educativas. Las respuestas, cortas y precisas
                 </div>
               ))}
             </div>
-
             <div
               style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}
             >
@@ -1025,6 +1226,7 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
   const [showAdd, setShowAdd] = useState(false);
   const [studying, setStudying] = useState(false);
   const [showGenerate, setShowGenerate] = useState(false);
+  const [editingCard, setEditingCard] = useState<FlashCard | null>(null);
 
   const known = deck.cards.filter((c) => c.known).length;
   const unknown = deck.cards.length - known;
@@ -1071,9 +1273,7 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button
-            onClick={() => {
-              resetDeck(deck.id);
-            }}
+            onClick={() => resetDeck(deck.id)}
             style={{
               display: "flex",
               alignItems: "center",
@@ -1132,7 +1332,6 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
           >
             <BookOpen size={11} /> Estudiar
           </button>
-
           <button
             onClick={() => setShowGenerate(true)}
             style={{
@@ -1253,12 +1452,12 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {deck.cards.map((card, i) => (
+          {deck.cards.map((card) => (
             <div
               key={card.id}
               style={{
                 display: "grid",
-                gridTemplateColumns: "1fr 1fr auto auto",
+                gridTemplateColumns: "1fr 1fr auto auto auto",
                 alignItems: "center",
                 gap: 12,
                 background: "var(--surface-2)",
@@ -1291,6 +1490,29 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
               >
                 {card.known ? "✓ Sabida" : "? Pendiente"}
               </span>
+              {/* Botón editar */}
+              <button
+                onClick={() => setEditingCard(card)}
+                style={{
+                  color: "var(--text-faint)",
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  padding: 4,
+                  display: "flex",
+                  transition: "color 120ms",
+                }}
+                onMouseEnter={(e) =>
+                  (e.currentTarget.style.color = "var(--accent)")
+                }
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.color = "var(--text-faint)")
+                }
+                title="Editar carta"
+              >
+                <Pencil size={12} />
+              </button>
+              {/* Botón borrar */}
               <button
                 onClick={() => deleteFlashCard(deck.id, card.id)}
                 style={{
@@ -1308,6 +1530,7 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
                 onMouseLeave={(e) =>
                   (e.currentTarget.style.color = "var(--text-faint)")
                 }
+                title="Eliminar carta"
               >
                 <Trash2 size={12} />
               </button>
@@ -1320,7 +1543,16 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
         <NewCardModal deck={deck} onClose={() => setShowAdd(false)} />
       )}
       {studying && <StudyMode deck={deck} onClose={() => setStudying(false)} />}
-        {showGenerate && <GenerateModal deck={deck} onClose={() => setShowGenerate(false)} />}
+      {showGenerate && (
+        <GenerateModal deck={deck} onClose={() => setShowGenerate(false)} />
+      )}
+      {editingCard && (
+        <EditCardModal
+          card={editingCard}
+          deckId={deck.id}
+          onClose={() => setEditingCard(null)}
+        />
+      )}
     </div>
   );
 }
@@ -1333,7 +1565,6 @@ export default function FlashcardsPage() {
   const [showNew, setShowNew] = useState(false);
   const [activeDeck, setActiveDeck] = useState<FlashDeck | null>(null);
 
-  // Sincronizar deck activo con store actualizado
   const currentDeck = activeDeck
     ? (flashDecks.find((d) => d.id === activeDeck.id) ?? null)
     : null;
@@ -1434,9 +1665,10 @@ export default function FlashcardsPage() {
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.boxShadow = "var(--shadow-md)")
                 }
-                onMouseLeave={(e) => (e.currentTarget.style.boxShadow = "none")}
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.boxShadow = "none")
+                }
               >
-                {/* Botón eliminar */}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();

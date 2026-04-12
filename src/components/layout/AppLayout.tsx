@@ -31,6 +31,8 @@ export default function AppLayout({
         overscrollBehavior: 'contain',
         display: 'flex',
         flexDirection: 'column',
+        padding: '24px 28px',   // ← fix
+        minWidth: 0,            // ← evita overflow horizontal
       }}>
         {children}
       </main>

@@ -25,6 +25,12 @@ import type {
   Skill,
   PortfolioProject,
   Education,
+  Habit,
+  WorkoutSession,
+  SleepEntry,
+  Transaction,
+  DiaryEntry,
+  GratitudeEntry,
 } from "../types";
 import {
   DEFAULT_COURSES,
@@ -311,6 +317,11 @@ interface AppState {
   deleteFlashDeck: (id: string) => void;
   addFlashCard: (deckId: string, card: Omit<FlashCard, "id" | "known">) => void;
   deleteFlashCard: (deckId: string, cardId: string) => void;
+  editFlashCard: (
+    deckId: string,
+    cardId: string,
+    data: { front: string; back: string },
+  ) => void;
   toggleKnown: (deckId: string, cardId: string) => void;
   resetDeck: (deckId: string) => void;
   setCardKnown: (deckId: string, cardId: string, known: boolean) => void;
@@ -355,6 +366,28 @@ interface AppState {
   education: Education[];
   addEducation: (e: Omit<Education, "id">) => void;
   deleteEducation: (id: string) => void;
+
+  // ── Personal Life ────────────────────────────────────────────────────────
+  habits: Habit[];
+  workouts: WorkoutSession[];
+  sleepEntries: SleepEntry[];
+  transactions: Transaction[];
+  diaryEntries: DiaryEntry[];
+  gratitudeEntries: GratitudeEntry[];
+
+  addHabit: (h: Omit<Habit, "id">) => void;
+  toggleHabit: (id: string, date: string) => void;
+  deleteHabit: (id: string) => void;
+  addWorkout: (w: Omit<WorkoutSession, "id">) => void;
+  deleteWorkout: (id: string) => void;
+  addSleepEntry: (e: Omit<SleepEntry, "id">) => void;
+  deleteSleepEntry: (id: string) => void;
+  addTransaction: (t: Omit<Transaction, "id">) => void;
+  deleteTransaction: (id: string) => void;
+  addDiaryEntry: (e: Omit<DiaryEntry, "id">) => void;
+  deleteDiaryEntry: (id: string) => void;
+  addGratitudeEntry: (e: Omit<GratitudeEntry, "id">) => void;
+  deleteGratitudeEntry: (id: string) => void;
 }
 
 // ─── Store ───────────────────────────────────────────────────────────────────
@@ -586,7 +619,7 @@ export const useAppStore = create<AppState>()(
       deleteTimeEntry: (id) =>
         set((s) => ({ timeEntries: s.timeEntries.filter((e) => e.id !== id) })),
 
-      // ── Grade Tracker (local) ─────────────────────────────────────────────────
+      // ── Grade Tracker (local) ────────────────────────────────────────────────
       subjectGrades: DEFAULT_SUBJECT_GRADES,
       initSubjectGrades: (subject) =>
         set((s) => {
@@ -663,8 +696,15 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           flashDecks: [...s.flashDecks, { ...deck, id, cards: [] }],
         }));
-        if (uid)
-          supabase.from("flash_decks").insert({ ...deck, id, user_id: uid });
+        if (uid) {
+          supabase
+            .from("flash_decks")
+            .insert({ ...deck, id, user_id: uid })
+            .then(({ data, error }) => {
+              // ← agrega esto
+              console.log("insert result:", data, error);
+            });
+        }
       },
       deleteFlashDeck: (id) => {
         set((s) => ({ flashDecks: s.flashDecks.filter((d) => d.id !== id) }));
@@ -698,6 +738,26 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         supabase.from("flash_cards").delete().eq("id", cardId);
+      },
+      // ✦ NUEVO: editar frente/reverso de una carta
+      editFlashCard: (deckId, cardId, data) => {
+        set((s) => ({
+          flashDecks: s.flashDecks.map((d) =>
+            d.id !== deckId
+              ? d
+              : {
+                  ...d,
+                  cards: d.cards.map((c) =>
+                    c.id === cardId ? { ...c, ...data } : c,
+                  ),
+                },
+          ),
+        }));
+        if (get().userId)
+          supabase
+            .from("flash_cards")
+            .update({ front: data.front, back: data.back })
+            .eq("id", cardId);
       },
       toggleKnown: (deckId, cardId) => {
         const card = get()
@@ -979,6 +1039,73 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ education: s.education.filter((e) => e.id !== id) }));
         supabase.from("education").delete().eq("id", id);
       },
+
+      // ── Personal Life (local) ─────────────────────────────────────────────
+      habits: [],
+      workouts: [],
+      sleepEntries: [],
+      transactions: [],
+      diaryEntries: [],
+      gratitudeEntries: [],
+
+      addHabit: (h) =>
+        set((s) => ({ habits: [...s.habits, { ...h, id: nanoid() }] })),
+      toggleHabit: (id, date) =>
+        set((s) => ({
+          habits: s.habits.map((h) =>
+            h.id !== id
+              ? h
+              : h.completedDates.includes(date)
+                ? {
+                    ...h,
+                    completedDates: h.completedDates.filter((d) => d !== date),
+                  }
+                : { ...h, completedDates: [...h.completedDates, date] },
+          ),
+        })),
+      deleteHabit: (id) =>
+        set((s) => ({ habits: s.habits.filter((h) => h.id !== id) })),
+
+      addWorkout: (w) =>
+        set((s) => ({ workouts: [{ ...w, id: nanoid() }, ...s.workouts] })),
+      deleteWorkout: (id) =>
+        set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) })),
+
+      addSleepEntry: (e) =>
+        set((s) => ({
+          sleepEntries: [{ ...e, id: nanoid() }, ...s.sleepEntries],
+        })),
+      deleteSleepEntry: (id) =>
+        set((s) => ({
+          sleepEntries: s.sleepEntries.filter((e) => e.id !== id),
+        })),
+
+      addTransaction: (t) =>
+        set((s) => ({
+          transactions: [{ ...t, id: nanoid() }, ...s.transactions],
+        })),
+      deleteTransaction: (id) =>
+        set((s) => ({
+          transactions: s.transactions.filter((t) => t.id !== id),
+        })),
+
+      addDiaryEntry: (e) =>
+        set((s) => ({
+          diaryEntries: [{ ...e, id: nanoid() }, ...s.diaryEntries],
+        })),
+      deleteDiaryEntry: (id) =>
+        set((s) => ({
+          diaryEntries: s.diaryEntries.filter((e) => e.id !== id),
+        })),
+
+      addGratitudeEntry: (e) =>
+        set((s) => ({
+          gratitudeEntries: [{ ...e, id: nanoid() }, ...s.gratitudeEntries],
+        })),
+      deleteGratitudeEntry: (id) =>
+        set((s) => ({
+          gratitudeEntries: s.gratitudeEntries.filter((e) => e.id !== id),
+        })),
     }),
     { name: "student-life-os", storage: createJSONStorage(() => localStorage) },
   ),

@@ -119,8 +119,14 @@ export type Page =
   | 'flashcards'
   | 'recursos'
   | 'study-groups'
-  | 'roadmap'      // ← nuevo
+  | 'roadmap'
   | 'portfolio'
+  | 'habit-tracker'
+  | 'workout'
+  | 'suenio'
+  | 'presupuesto'
+  | 'diario'
+  | 'gratitud'
 
 // ── Flashcards ────────────────────────────────────────────────────────
 export interface FlashCard {
@@ -236,4 +242,80 @@ export interface PortfolioProfile {
   github:      string
   linkedin:    string
   photoUrl:    string
+}
+
+// ── Personal Life ─────────────────────────────────────────────────────────────
+export type HabitFrequency = 'daily' | 'weekly'
+
+export interface Habit {
+  id:             string
+  name:           string
+  icon:           string
+  color:          string
+  frequency:      HabitFrequency
+  completedDates: string[]
+}
+
+export type WorkoutType = 'cardio' | 'fuerza' | 'flexibilidad' | 'deportes' | 'otro'
+
+export interface WorkoutSet {
+  reps?:     number
+  weight?:   number
+  duration?: number
+}
+
+export interface WorkoutExercise {
+  id:   string
+  name: string
+  sets: WorkoutSet[]
+}
+
+export interface WorkoutSession {
+  id:        string
+  date:      string
+  type:      WorkoutType
+  duration:  number
+  exercises: WorkoutExercise[]
+  notes:     string
+}
+
+export type SleepQuality = 1 | 2 | 3 | 4 | 5
+
+export interface SleepEntry {
+  id:       string
+  date:     string
+  bedtime:  string
+  wakeTime: string
+  quality:  SleepQuality
+  notes:    string
+}
+
+export type TransactionType     = 'ingreso' | 'gasto'
+export type TransactionCategory = 'comida' | 'transporte' | 'entretenimiento' | 'salud' | 'educacion' | 'vivienda' | 'otro'
+
+export interface Transaction {
+  id:          string
+  date:        string
+  type:        TransactionType
+  category:    TransactionCategory
+  amount:      number
+  description: string
+}
+
+export type Mood = 'amazing' | 'bien' | 'ok' | 'mal' | 'terrible'
+
+export interface DiaryEntry {
+  id:      string
+  date:    string
+  title:   string
+  content: string
+  mood:    Mood
+  tags:    string[]
+}
+
+export interface GratitudeEntry {
+  id:         string
+  date:       string
+  items:      string[]
+  reflection: string
 }

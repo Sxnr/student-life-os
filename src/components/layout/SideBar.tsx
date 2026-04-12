@@ -66,13 +66,13 @@ const ACADEMIC_LINKS: { icon: LucideIcon; label: string; page: Page }[] = [
   { icon: Users, label: "Study Groups", page: "study-groups" },
 ];
 
-const PERSONAL_LINKS = [
-  { icon: Heart, label: "Habit Tracker" },
-  { icon: Dumbbell, label: "Workout" },
-  { icon: Moon, label: "Sueño" },
-  { icon: DollarSign, label: "Presupuesto" },
-  { icon: PenLine, label: "Diario" },
-  { icon: Star, label: "Gratitud" },
+const PERSONAL_LINKS: { icon: LucideIcon; label: string; page: Page }[] = [
+  { icon: Heart, label: "Habit Tracker", page: "habit-tracker" },
+  { icon: Dumbbell, label: "Workout", page: "workout" },
+  { icon: Moon, label: "Sueño", page: "suenio" },
+  { icon: DollarSign, label: "Presupuesto", page: "presupuesto" },
+  { icon: PenLine, label: "Diario", page: "diario" },
+  { icon: Star, label: "Gratitud", page: "gratitud" },
 ];
 
 const FUTURE_LINKS: { icon: LucideIcon; label: string; page: Page }[] = [
@@ -665,7 +665,12 @@ export default function Sidebar({
       <div style={{ paddingTop: 10 }}>
         <SectionLabel>Personal Life</SectionLabel>
         {PERSONAL_LINKS.map((l) => (
-          <StaticLink key={l.label} icon={l.icon} label={l.label} />
+          <StaticLink
+            key={l.label}
+            icon={l.icon}
+            label={l.label}
+            onClick={() => onNavigate(l.page)}
+          />
         ))}
       </div>
 
