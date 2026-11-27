@@ -112,4 +112,6 @@ Todas salvo `nuevo-modulo` vienen de [ECC](https://github.com/affaan-m/ECC) (lic
 ## Git
 
 - Mensajes estilo Conventional Commits, como en el historial: `feat: …`, `fix: …`.
+- Autor de los commits: `Sxnr <franciscocarrera956@gmail.com>`. **Sin** líneas `Co-Authored-By` ni referencias a Claude o a la sesión en mensajes, PRs, README ni código.
+- Subir el trabajo en commits pequeños a medida que se avanza.
 - No commitear `.env`, `node_modules/` ni `dist/`.
