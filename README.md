@@ -20,17 +20,24 @@ Un dashboard todo-en-uno para estudiantes universitarios: ramos, tareas, horario
 
 | Área | Módulos |
 |---|---|
-| 🏠 **Overview** | Pomodoro, mini to-do, recordatorios, rueda de la vida |
-| 📚 **Académico** | Ramos, tareas, calendario, horario, notas y tiempo de estudio, flashcards (con IA y PDF), recursos, grupos de estudio |
+| ☀️ **Hoy** | Tu día en una pantalla: clases (la actual y la siguiente), entregas próximas, hábitos por marcar, eventos, recordatorios y tarjetas por repasar |
+| 🏠 **Overview** | Pomodoro con sonido y aviso, mini to-do, recordatorios, rueda de la vida |
+| 📚 **Académico** | Ramos, tareas, calendario, horario, tiempo de estudio, recursos, grupos de estudio |
+| 🧮 **Notas** | Promedio ponderado por ramo y del semestre, nota necesaria para aprobar (escala 1–7) y simulador "¿y si saco…?" |
+| 🃏 **Flashcards** | Repetición espaciada (estilo Anki), generación con IA desde texto, links o PDF |
 | 🚀 **Carrera** | Roadmap de metas con hitos (IA opcional), portafolio profesional (bio con IA opcional) |
 | 🌱 **Vida personal** | Hábitos, entrenamientos, sueño, presupuesto, diario, gratitud |
 
-Acciones rápidas desde el sidebar: nueva tarea, evento, nota, recordatorio, focus y guardar link.
+**Atajos y extras**
+- <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>⌘</kbd>+<kbd>K</kbd>: buscar tareas, ramos, mazos o recursos, ir a cualquier sección o crear algo.
+- Cada sección tiene su propia URL (`#/tareas`, `#/flashcards`…) y funciona el botón Atrás.
+- Avisos del navegador para entregas de hoy y mañana y eventos del día (con la app abierta).
+- Exportación a Google Calendar, Apple Calendar u Outlook (`.ics`): entregas, eventos y el horario semanal como clases recurrentes hasta fin de semestre.
 
 ## 💾 Datos
 
 - Inicias sesión con email o Google (Supabase Auth).
-- Cada cambio se guarda al instante en el navegador (`localStorage`) y se sincroniza con Supabase. Si la sincronización falla, aparece un aviso y el dato queda en local.
+- Cada cambio se guarda al instante en el navegador (`localStorage`) y se sincroniza con Supabase, así que tus datos están en todos tus dispositivos. Si la sincronización falla, aparece un aviso y el dato queda en local.
 - La primera vez que inicias sesión, lo que tenías en local se sube a tu cuenta (sin los datos de ejemplo).
 
 ## 🚀 Instalación
@@ -64,12 +71,12 @@ npm test           # Tests (Vitest)
 
 ```
 src/
-├── App.tsx              # Navegación entre páginas (carga diferida)
+├── App.tsx              # Rutas por hash, carga diferida de páginas, Ctrl+K
 ├── pages/               # Una página por módulo
-├── components/          # Componentes por dominio + ui/ (Modal, FormField, toasts…)
+├── components/          # Componentes por dominio + ui/ (Modal, paleta de comandos, avisos…)
 ├── store/useAppStore.ts # Estado global (Zustand + persist) y mappers ↔ Supabase
-├── hooks/               # useAuth, useSync (migración + carga), useTheme
-├── lib/                 # Cliente Supabase y helper de sincronización
+├── hooks/               # useAuth, useSync, useHashRoute, useDeadlineAlerts, useTheme
+├── lib/                 # Lógica pura con tests: notas, repetición espaciada, .ics, rutas, fechas…
 ├── data/                # Datos de ejemplo y temas
 └── types/index.ts
 supabase/schema.sql      # Todas las tablas + RLS (proyecto nuevo)

@@ -1,6 +1,6 @@
 # Student Life OS — Instrucciones para Claude
 
-Dashboard personal para estudiantes universitarios (ramos, tareas, horario, flashcards, roadmap, portfolio, hábitos, finanzas, diario…). SPA en React sin router, con estado en Zustand persistido en `localStorage` y sincronizado con Supabase cuando hay sesión.
+Dashboard personal para estudiantes universitarios (ramos, tareas, horario, flashcards, roadmap, portfolio, hábitos, finanzas, diario…). SPA en React con rutas por hash propias (sin librería de router), con estado en Zustand persistido en `localStorage` y sincronizado con Supabase cuando hay sesión.
 
 Idioma: la UI, los comentarios y los mensajes al usuario van en **español**. Los identificadores de código van en inglés (`addTask`, `sleepEntries`), salvo los nombres de página ya existentes (`suenio`, `presupuesto`, `diario`, `gratitud`, `recursos`).
 
@@ -21,13 +21,13 @@ Tests: Vitest con `supabase` mockeado (ver `src/store/__tests__/useAppStore.sync
 
 ## Stack
 
-React 19 + TypeScript 6 + Vite 8 (con React Compiler vía Babel) · Zustand 5 (`persist`) · Supabase (auth email/Google + Postgres) · Recharts · lucide-react · nanoid · pdfjs-dist. Tailwind 4 está instalado pero casi no se usa. Las páginas (salvo Overview y Auth) se cargan con `React.lazy`; `pdfjs-dist` se importa dinámicamente al subir un PDF.
+React 19 + TypeScript 6 + Vite 8 (con React Compiler vía Babel) · Zustand 5 (`persist`) · Supabase (auth email/Google + Postgres) · Recharts · lucide-react · nanoid · pdfjs-dist. Tailwind 4 está instalado pero casi no se usa. Las páginas (salvo Hoy, Overview y Auth) se cargan con `React.lazy`; `pdfjs-dist` se importa dinámicamente al subir un PDF.
 
 ## Arquitectura
 
 ```
 src/
-  App.tsx              # Navegación: useState<Page> + mapa Record<Page, ReactNode> (no hay router)
+  App.tsx              # Página actual vía useHashRoute + mapa Record<Page, ReactNode>; Ctrl+K abre CommandPalette
   main.tsx
   types/index.ts       # Todos los tipos de dominio + el union `Page`
   store/useAppStore.ts # ÚNICO store global: estado, acciones, mappers fromDB/toDB, initFromDB
@@ -35,8 +35,18 @@ src/
     useAuth.ts         # Sesión Supabase (con timeout de 5 s de respaldo)
     useSync.ts         # Al loguear: migra datos locales → Supabase (solo si el usuario no tiene tasks) y llama initFromDB
     useTheme.ts        # Aplica tema/acento como variables CSS
+    useHashRoute.ts    # Página ↔ URL (#/tareas); botón Atrás y título de la pestaña
+    useDeadlineAlerts.ts # Notificaciones de entregas/eventos (1 vez por día e ítem)
   lib/supabase.ts      # Cliente Supabase (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)
   lib/sync.ts          # syncDB(label, query): ejecuta la escritura y reporta errores; onSyncError para la UI
+  lib/routes.ts        # PAGES: path y nombre de cada página (fuente única para URL y paleta)
+  lib/dates.ts         # toLocalISODate / localISODate. NUNCA usar toISOString() para "hoy" (es UTC)
+  lib/today.ts         # Lógica de la vista Hoy (clases, entregas, hábitos)
+  lib/grades.ts        # Promedios y nota necesaria (escala 1-7)
+  lib/srs.ts           # Repetición espaciada SM-2 para flashcards
+  lib/ics.ts           # Exportación .ics y enlaces de Google Calendar
+  lib/notify.ts        # Notificaciones del navegador y sonido (Web Audio)
+  lib/ai.ts            # Llamada a la Edge Function de IA
   components/ui/SyncErrorToast.tsx  # Aviso cuando falla una sincronización
 supabase/schema.sql    # Esquema COMPLETO (tablas + RLS + índices); fuente de verdad de la base
 supabase/functions/ai-flashcards/  # Edge Function (Deno) que llama a Groq con el secreto GROQ_API_KEY
@@ -51,12 +61,16 @@ docs/SUPABASE_SETUP.md # Guía para configurar un proyecto Supabase desde cero
 1. Las acciones del store actualizan primero el estado local (`set(...)`) — UI optimista.
 2. Si hay `userId`, replican el cambio en Supabase con `syncDB("tabla.op", query)` usando `toDB.*` (camelCase → snake_case). Updates y deletes filtran por `id` **y** `user_id`.
 3. `initFromDB()` carga todas las tablas filtradas por `user_id` y **reemplaza** el estado local por tabla, solo si la tabla devuelve filas.
-4. Tablas en Supabase: `courses, tasks, reminders, timetable_slots, flash_decks, flash_cards, roadmap_goals, milestones, portfolio_profile, skills, portfolio_projects, education, study_groups, habits, workout_sessions, sleep_entries, transactions, diary_entries, gratitude_entries`. Todas tienen `user_id`; la seguridad depende de **RLS** en Supabase. Si cambias columnas, actualiza `supabase/schema.sql` (idempotente, se valida con PGlite) y los mappers.
-5. Algunos datos son solo locales (todos, goals, time entries, grades, rueda de la vida, eventos del calendario…).
+4. Tablas en Supabase (26, ver `supabase/schema.sql`): además de las de cada módulo, `todos, goals, calendar_events, time_entries, subject_grades` (notas como jsonb), `resources` y `user_settings` (rueda de la vida y tema). `study_groups.sessions` y los campos SRS de `flash_cards` también se sincronizan. Todas tienen `user_id`; la seguridad depende de **RLS** en Supabase. Si cambias columnas, actualiza `supabase/schema.sql` (idempotente, se valida con PGlite) y los mappers.
+5. Primer login: `migrateLocalToSupabase` (tablas originales, si el usuario no tiene tasks) y `migrateLocalOnlyModules` (tablas nuevas, cada una solo si está vacía en remoto). Los hijos (flash_cards, milestones) se insertan después de sus padres por las FK.
 
 **Las queries de supabase-js son perezosas**: `supabase.from('x').insert(...)` no envía nada hasta que se hace `await` o `.then()`. Toda escritura desde el store va envuelta en `syncDB(...)`; nunca dejes un `supabase.from(...)` suelto. Hay tests que lo verifican.
 
-`initFromDB` reemplaza cada tabla con lo de la base. Si un campo vive solo en local (p. ej. `studyGroups[].sessions`), hay que preservarlo explícitamente al mezclar.
+`initFromDB` reemplaza cada tabla con lo de la base. Si un campo vive solo en local, hay que preservarlo explícitamente al mezclar.
+
+Para módulos simples usa los helpers del store `remoteInsert / remoteUpdate / remoteDelete(table, uid, …)`.
+
+**Lógica nueva = función pura en `src/lib/` con su test**, y el componente solo la muestra. Para probar la UI con sesión sin tocar Supabase real: levantar Vite con `VITE_SUPABASE_URL=http://127.0.0.1:9` y sembrar `localStorage['sb-127-auth-token']` con una sesión falsa (no expirada) y `localStorage['student-life-os']` con el estado.
 
 ### Agregar un módulo nuevo
 
@@ -70,7 +84,8 @@ Usar la skill `nuevo-modulo` (`.claude/skills/nuevo-modulo/SKILL.md`): tipos →
 - **Tipos**: no agregar `any`. Las filas crudas de Supabase usan el alias `DBRow` solo dentro de los mappers. En `catch`, usar `e: unknown` + `e instanceof Error`.
 - **Imports de tipos**: `import type { … }` (el tsconfig usa `verbatimModuleSyntax`).
 - **Archivos**: páginas `XxxPage.tsx`, componentes en PascalCase, hooks `useXxx.ts`.
-- Archivos muy grandes (`FlashcardsPage.tsx`, `PortfolioPage.tsx` ~1.7k líneas, `useAppStore.ts` ~1.2k): si los tocas, extrae subcomponentes a `components/<módulo>/` en vez de seguir creciéndolos.
+- **Fechas**: siempre `localISODate()` / `toLocalISODate(d)` de `lib/dates.ts`.
+- Archivos muy grandes (`PortfolioPage.tsx` ~1.7k líneas, `FlashcardsPage.tsx` ~1.4k, `useAppStore.ts` ~1.5k): si los tocas, extrae subcomponentes a `components/<módulo>/` en vez de seguir creciéndolos.
 
 ## Seguridad
 
@@ -84,10 +99,12 @@ Usar la skill `nuevo-modulo` (`.claude/skills/nuevo-modulo/SKILL.md`): tipos →
 
 1. No hay tipos generados del esquema (`supabase gen types typescript`); `DBRow` es un `Record<string, any>`.
 2. `useAuth` y `useSync` se suscriben cada uno a `onAuthStateChange`; unificar en un solo proveedor de sesión.
-3. Muchos datos son solo locales (todos, goals, eventos, notas, tiempo, recursos, sesiones de estudio): no se ven en otro dispositivo.
-4. "Guardar link" (acción rápida) guarda en el mini to-do en vez de en Recursos.
-5. `FlashcardsPage.tsx` y `PortfolioPage.tsx` (~1.7k líneas) piden ser divididos.
-6. `src/data/tasks.ts` y `src/data/courses.ts` no se importan en ningún lado.
+3. "Guardar link" (acción rápida) guarda en el mini to-do en vez de en Recursos.
+4. Los recordatorios tienen fecha en texto libre ("Vie 17 Abr · 09:00"): no se pueden notificar ni exportar. Migrar a fecha + hora reales.
+5. Las notificaciones solo funcionan con la app abierta (no hay service worker / push).
+6. La app no es usable en móvil (sidebar fijo de 210 px).
+7. `PortfolioPage.tsx` (~1.7k líneas) pide ser dividido.
+8. `src/data/tasks.ts` y `src/data/courses.ts` no se importan en ningún lado.
 
 ## Skills del proyecto (`.claude/skills/`)
 
