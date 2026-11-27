@@ -9,9 +9,9 @@ describe("rutas", () => {
     }
   });
 
-  it("rutas vacías o desconocidas van a Overview", () => {
-    expect(pageFromHash("")).toBe("overview");
-    expect(pageFromHash("#/no-existe")).toBe("overview");
+  it("rutas vacías o desconocidas van a Hoy", () => {
+    expect(pageFromHash("")).toBe("hoy");
+    expect(pageFromHash("#/no-existe")).toBe("hoy");
   });
 
   it("ignora query y subrutas", () => {

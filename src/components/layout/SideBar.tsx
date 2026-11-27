@@ -28,7 +28,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
 import ThemeSelector from "../ui/ThemeSelector";
-import { Settings2, Plus, Trash2, BellPlus, Search } from "lucide-react";
+import { Settings2, Plus, Trash2, BellPlus, Search, Sun } from "lucide-react";
 import GoalModal from "../goals/GoalModal";
 import type { GoalItem } from "../../types";
 import type { Page } from "../../types";
@@ -51,6 +51,7 @@ interface NavItem {
 
 // ─── Datos estáticos ─────────────────────────────────────────────────
 const BASE_NAV = [
+  { page: "hoy" as Page, icon: Sun, label: "Hoy" },
   { page: "overview" as Page, icon: LayoutDashboard, label: "Overview" },
   { page: "courses" as Page, icon: BookOpen, label: "Courses" },
   { page: "tasks" as Page, icon: ClipboardList, label: "Tareas" },
@@ -592,10 +593,11 @@ export default function Sidebar({
 
   const NAV_ITEMS: NavItem[] = [
     { ...BASE_NAV[0] },
-    { ...BASE_NAV[1], badge: courseCount },
-    { ...BASE_NAV[2], badge: taskCount },
-    { ...BASE_NAV[3] },
+    { ...BASE_NAV[1] },
+    { ...BASE_NAV[2], badge: courseCount },
+    { ...BASE_NAV[3], badge: taskCount },
     { ...BASE_NAV[4] },
+    { ...BASE_NAV[5] },
   ];
 
   return (

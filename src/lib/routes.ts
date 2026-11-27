@@ -3,7 +3,8 @@ import type { Page } from "../types";
 // Ruta (hash) y nombre visible de cada página. Fuente única para la URL y
 // para la paleta de comandos.
 export const PAGES: Record<Page, { path: string; label: string; keywords?: string }> = {
-  overview: { path: "", label: "Overview", keywords: "inicio dashboard" },
+  hoy: { path: "", label: "Hoy", keywords: "inicio hoy dia agenda resumen" },
+  overview: { path: "overview", label: "Overview", keywords: "dashboard pomodoro rueda" },
   courses: { path: "ramos", label: "Ramos", keywords: "cursos courses asignaturas" },
   tasks: { path: "tareas", label: "Tareas", keywords: "pendientes entregas" },
   calendar: { path: "calendario", label: "Calendario", keywords: "eventos fechas" },
@@ -25,10 +26,10 @@ const BY_PATH = new Map(
   (Object.entries(PAGES) as [Page, { path: string }][]).map(([page, m]) => [m.path, page]),
 );
 
-/** "#/tareas" → "tasks". Rutas desconocidas caen en Overview. */
+/** "#/tareas" → "tasks". Rutas desconocidas caen en Hoy. */
 export function pageFromHash(hash: string): Page {
   const path = hash.replace(/^#\/?/, "").split(/[/?]/)[0];
-  return BY_PATH.get(path) ?? "overview";
+  return BY_PATH.get(path) ?? "hoy";
 }
 
 export function hashForPage(page: Page): string {

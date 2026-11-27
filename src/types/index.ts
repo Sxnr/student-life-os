@@ -111,6 +111,7 @@ export interface SubjectGrades {
 }
 
 export type Page =
+  | 'hoy'
   | 'overview'
   | 'courses'
   | 'tasks'
@@ -134,6 +135,11 @@ export interface FlashCard {
   front: string
   back:  string
   known: boolean
+  // Repetición espaciada (opcionales: tarjetas antiguas no los tienen)
+  dueDate?:      string   // 'YYYY-MM-DD'; sin fecha = tarjeta nueva
+  intervalDays?: number
+  ease?:         number   // factor SM-2, 1.3 – 2.5+
+  reps?:         number   // repasos correctos seguidos
 }
 
 export interface FlashDeck {

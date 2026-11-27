@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import AppLayout from "./components/layout/AppLayout";
 import OverviewPage from "./pages/OverviewPage";
+import TodayPage from "./pages/TodayPage";
 import QuickActionModal from "./components/ui/QuickActionModal";
 import SyncErrorToast from "./components/ui/SyncErrorToast";
 import CommandPalette from "./components/ui/CommandPalette";
@@ -11,7 +12,7 @@ import AuthPage from "./pages/AuthPage";
 import { useSync } from "./hooks/useSync";
 import { useHashRoute } from "./hooks/useHashRoute";
 
-// Las páginas se cargan bajo demanda (code splitting); Overview va en el bundle inicial.
+// Las páginas se cargan bajo demanda (code splitting); Hoy y Overview van en el bundle inicial.
 const TasksPage = lazy(() => import("./pages/TasksPage"));
 const CalendarPage = lazy(() => import("./pages/CalendarPage"));
 const CoursesPage = lazy(() => import("./pages/CoursesPage"));
@@ -51,6 +52,7 @@ export default function App() {
   useTheme();
 
   const page: Record<Page, React.ReactNode> = {
+    hoy: <TodayPage onNavigate={setCurrentPage} />,
     overview: <OverviewPage />,
     courses: <CoursesPage />,
     tasks: <TasksPage />,
