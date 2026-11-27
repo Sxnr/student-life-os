@@ -1,6 +1,8 @@
 // src/pages/CalendarPage.tsx
 import { useState } from 'react'
-import { CalendarDays, List, LayoutGrid } from 'lucide-react'
+import { CalendarDays, List, LayoutGrid, Download, CalendarPlus } from 'lucide-react'
+import ExportCalendarModal from '../components/calendar/ExportCalendarModal'
+import { googleCalendarUrl } from '../lib/ics'
 import CalendarView from '../components/calendar/CalendarView'
 import Timetable    from '../components/timetable/Timetable'
 import Reminders    from '../components/overview/Reminders'
@@ -109,6 +111,20 @@ function EventListView() {
                     boxShadow: `0 0 6px ${dot}88`,
                   }} />
 
+                  {/* Agregar a Google Calendar */}
+                  <a
+                    href={googleCalendarUrl(ev.title, ev.date, ev.description)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Agregar a Google Calendar"
+                    aria-label={`Agregar ${ev.title} a Google Calendar`}
+                    style={{ color: 'var(--text-faint)', display: 'flex', padding: 4, flexShrink: 0 }}
+                    onMouseEnter={e => (e.currentTarget.style.color = 'var(--accent)')}
+                    onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
+                  >
+                    <CalendarPlus size={14} />
+                  </a>
+
                   {/* Eliminar */}
                   <button
                     onClick={() => deleteEvent(ev.id)}
@@ -134,6 +150,7 @@ function EventListView() {
 
 export default function CalendarPage() {
   const [view, setView] = useState<CalView>('month')
+  const [exporting, setExporting] = useState(false)
   const events = useAppStore(s => s.events)
 
   return (
@@ -161,6 +178,20 @@ export default function CalendarPage() {
             {events.length} eventos
           </span>
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button
+          onClick={() => setExporting(true)}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            padding: '6px 12px', borderRadius: 'var(--radius-md)',
+            fontSize: 11, fontWeight: 600, fontFamily: 'inherit',
+            border: '1px solid var(--border-2)', background: 'var(--surface-3)',
+            color: 'var(--text-muted)', cursor: 'pointer',
+          }}
+        >
+          <Download size={13} /> Exportar a Google Calendar
+        </button>
 
         {/* Toggle vista */}
         <div style={{
@@ -190,7 +221,10 @@ export default function CalendarPage() {
             </button>
           ))}
         </div>
+        </div>
       </div>
+
+      {exporting && <ExportCalendarModal onClose={() => setExporting(false)} />}
 
       {/* ── Contenido ── */}
       <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>

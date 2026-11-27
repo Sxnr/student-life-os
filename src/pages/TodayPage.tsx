@@ -3,6 +3,7 @@ import {
   AlarmClock,
   Bell,
   CalendarDays,
+  CalendarPlus,
   Check,
   ClipboardList,
   GraduationCap,
@@ -16,6 +17,7 @@ import { localISODate } from "../lib/dates";
 import { classesToday, dueTasks, greeting, habitsForToday, upcomingEvents } from "../lib/today";
 import type { ClassToday, DueTask } from "../lib/today";
 import { cardsDueCount } from "../lib/srs";
+import { googleCalendarUrl } from "../lib/ics";
 import { notificationPermission, requestNotifications, notify } from "../lib/notify";
 
 const WHEN_LABEL: Record<DueTask["when"], { text: string; color: string }> = {
@@ -175,6 +177,16 @@ export default function TodayPage({ onNavigate }: { onNavigate: (page: Page) => 
                   <span style={{ display: "block", fontSize: 13 }}>{e.title}</span>
                   {e.description && <span style={{ fontSize: 11, color: "var(--text-faint)" }}>{e.description}</span>}
                 </span>
+                <a
+                  href={googleCalendarUrl(e.title, e.date, e.description)}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Agregar a Google Calendar"
+                  aria-label={`Agregar ${e.title} a Google Calendar`}
+                  style={{ color: "var(--text-faint)", display: "flex", padding: 4 }}
+                >
+                  <CalendarPlus size={14} />
+                </a>
               </Row>
             ))
           )}
