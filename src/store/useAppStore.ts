@@ -3,6 +3,9 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
 import { supabase } from "../lib/supabase";
 import { syncDB } from "../lib/sync";
+import { review } from "../lib/srs";
+import type { ReviewGrade } from "../lib/srs";
+import { localISODate, toLocalISODate } from "../lib/dates";
 import type {
   Course,
   Task,
@@ -47,7 +50,6 @@ import {
   DEFAULT_SUBJECT_GRADES,
 } from "../data/defaults";
 import type { AccentColor, BaseTheme } from "../types";
-import { toLocalISODate } from "../lib/dates";
 
 // Fila cruda de Supabase. No hay tipos generados del esquema todavía
 // (`supabase gen types typescript`), así que los mappers fromDB/toDB son
@@ -103,6 +105,10 @@ const fromDB = {
     front: r.front,
     back: r.back,
     known: r.known,
+    dueDate: r.due_date ?? undefined,
+    intervalDays: r.interval_days ?? 0,
+    ease: r.ease != null ? Number(r.ease) : undefined,
+    reps: r.reps ?? 0,
   }),
   goal: (r: DBRow, ms: DBRow[]): RoadmapGoal => ({
     id: r.id,
@@ -496,6 +502,7 @@ interface AppState {
   toggleKnown: (deckId: string, cardId: string) => void;
   resetDeck: (deckId: string) => void;
   setCardKnown: (deckId: string, cardId: string, known: boolean) => void;
+  reviewCard: (deckId: string, cardId: string, grade: ReviewGrade) => void;
 
   // Resources (local)
   resources: Resource[];
@@ -1214,6 +1221,32 @@ export const useAppStore = create<AppState>()(
               .eq("id", cardId)
               .eq("user_id", uid),
           );
+      },
+      reviewCard: (deckId, cardId, grade) => {
+        const card = get()
+          .flashDecks.find((d) => d.id === deckId)
+          ?.cards.find((c) => c.id === cardId);
+        if (!card) return;
+        const next = review(card, grade, localISODate());
+        set((s) => ({
+          flashDecks: s.flashDecks.map((d) =>
+            d.id === deckId
+              ? {
+                  ...d,
+                  cards: d.cards.map((c) =>
+                    c.id === cardId ? { ...c, ...next } : c,
+                  ),
+                }
+              : d,
+          ),
+        }));
+        remoteUpdate("flash_cards", get().userId, cardId, {
+          known: next.known,
+          due_date: next.dueDate,
+          interval_days: next.intervalDays,
+          ease: next.ease,
+          reps: next.reps,
+        });
       },
 
       // ── Resources ────────────────────────────────────────────────────────────

@@ -104,4 +104,19 @@ describe('escrituras del store a Supabase', () => {
     const [, [row]] = calls[0].ops[0] as [string, [Record<string, unknown>]]
     expect(row).toMatchObject({ user_id: 'user-1', base_theme: 'midnight' })
   })
+
+  it('reviewCard guarda los campos de repetición espaciada en snake_case', async () => {
+    useAppStore.setState({
+      flashDecks: [{ id: 'd1', name: 'Redes', subject: '', color: '', cards: [{ id: 'c1', front: 'f', back: 'b', known: false }] }],
+    })
+    useAppStore.getState().reviewCard('d1', 'c1', 'good')
+    await flush()
+
+    expect(calls[0].table).toBe('flash_cards')
+    const [op, [patch]] = calls[0].ops[0] as [string, [Record<string, unknown>]]
+    expect(op).toBe('update')
+    expect(patch).toMatchObject({ known: true, interval_days: 1, reps: 1, ease: 2.5 })
+    expect(typeof patch.due_date).toBe('string')
+    expect(calls[0].ops.slice(1)).toEqual([['eq', ['id', 'c1']], ['eq', ['user_id', 'user-1']]])
+  })
 })

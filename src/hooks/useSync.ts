@@ -81,7 +81,12 @@ async function migrateLocalToSupabase(uid: string) {
       }))
     ))
     const allCards = store.flashDecks.flatMap(d =>
-      d.cards.map(c => ({ ...c, deck_id: d.id, user_id: uid }))
+      d.cards.map(c => ({
+        id: c.id, front: c.front, back: c.back, known: c.known,
+        due_date: c.dueDate ?? null, interval_days: c.intervalDays ?? 0,
+        ease: c.ease ?? 2.5, reps: c.reps ?? 0,
+        deck_id: d.id, user_id: uid,
+      }))
     )
     if (allCards.length)
       childOps.push(() => supabase.from('flash_cards').insert(allCards))

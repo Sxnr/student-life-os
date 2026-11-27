@@ -10,6 +10,9 @@ import {
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { requestFlashcards } from "../lib/ai";
+import StudyMode from "../components/flashcards/StudyMode";
+import { dueCards } from "../lib/srs";
+import { localISODate } from "../lib/dates";
 import { useAppStore } from "../store/useAppStore";
 import type { FlashDeck, FlashCard } from "../types";
 
@@ -276,347 +279,6 @@ function EditCardModal({
         </div>
       </form>
     </Modal>
-  );
-}
-
-// ── Modo estudio ──────────────────────────────────────────────────
-function StudyMode({
-  deck,
-  onClose,
-}: {
-  deck: FlashDeck;
-  onClose: () => void;
-}) {
-  const setCardKnown = useAppStore((s) => s.setCardKnown);
-  const resetDeck = useAppStore((s) => s.resetDeck);
-
-  const allCards = deck.cards;
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const [results, setResults] = useState<{ known: number; unknown: number }>({
-    known: 0,
-    unknown: 0,
-  });
-
-  const card = allCards[index];
-
-  function handleAnswer(known: boolean) {
-    setCardKnown(deck.id, card.id, known);
-    const newResults = {
-      known: results.known + (known ? 1 : 0),
-      unknown: results.unknown + (known ? 0 : 1),
-    };
-    setResults(newResults);
-    if (index + 1 >= allCards.length) {
-      setFinished(true);
-    } else {
-      setIndex((i) => i + 1);
-      setFlipped(false);
-    }
-  }
-
-  function handleRestart() {
-    resetDeck(deck.id);
-    setIndex(0);
-    setFlipped(false);
-    setFinished(false);
-    setResults({ known: 0, unknown: 0 });
-  }
-
-  if (allCards.length === 0)
-    return (
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0,0,0,0.7)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 50,
-        }}
-      >
-        <div
-          style={{
-            background: "var(--surface-2)",
-            borderRadius: "var(--radius-lg)",
-            padding: "32px 40px",
-            textAlign: "center",
-            border: "1px solid var(--border)",
-          }}
-        >
-          <p style={{ color: "var(--text-muted)", marginBottom: 16 }}>
-            Este deck no tiene cartas.
-          </p>
-          <Button variant="ghost" onClick={onClose}>
-            Cerrar
-          </Button>
-        </div>
-      </div>
-    );
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.85)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 50,
-        flexDirection: "column",
-        gap: 24,
-        padding: 24,
-      }}
-    >
-      {finished ? (
-        <div
-          style={{
-            background: "var(--surface-2)",
-            borderRadius: "var(--radius-lg)",
-            padding: "40px 48px",
-            textAlign: "center",
-            border: "1px solid var(--border)",
-            maxWidth: 400,
-          }}
-        >
-          <div style={{ fontSize: 40, marginBottom: 12 }}>
-            {results.known === allCards.length
-              ? "🎉"
-              : results.known > results.unknown
-                ? "👍"
-                : "📖"}
-          </div>
-          <div
-            style={{
-              fontSize: 18,
-              fontWeight: 800,
-              color: "var(--text)",
-              marginBottom: 6,
-            }}
-          >
-            ¡Deck completado!
-          </div>
-          <div
-            style={{
-              fontSize: 13,
-              color: "var(--text-muted)",
-              marginBottom: 20,
-            }}
-          >
-            <span style={{ color: "#84cc16", fontWeight: 700 }}>
-              {results.known} sabidas
-            </span>
-            {" · "}
-            <span style={{ color: "var(--red)", fontWeight: 700 }}>
-              {results.unknown} a repasar
-            </span>
-          </div>
-          <div
-            style={{
-              height: 8,
-              background: "var(--surface-4)",
-              borderRadius: 9999,
-              marginBottom: 20,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                borderRadius: 9999,
-                width: `${(results.known / allCards.length) * 100}%`,
-                background: "#84cc16",
-                transition: "width 0.6s ease",
-              }}
-            />
-          </div>
-          <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-            <Button variant="ghost" onClick={handleRestart}>
-              Reintentar
-            </Button>
-            <Button variant="primary" onClick={onClose}>
-              Terminar
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Progreso */}
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontSize: 12, color: "var(--text-faint)" }}>
-              {index + 1} / {allCards.length}
-            </span>
-            <div
-              style={{
-                width: 200,
-                height: 4,
-                background: "var(--surface-4)",
-                borderRadius: 9999,
-              }}
-            >
-              <div
-                style={{
-                  height: "100%",
-                  borderRadius: 9999,
-                  width: `${(index / allCards.length) * 100}%`,
-                  background: deck.color,
-                  transition: "width 300ms",
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", gap: 8, fontSize: 11 }}>
-              <span style={{ color: "#84cc16", fontWeight: 700 }}>
-                ✓ {results.known}
-              </span>
-              <span style={{ color: "var(--red)", fontWeight: 700 }}>
-                ✗ {results.unknown}
-              </span>
-            </div>
-          </div>
-
-          {/* Carta */}
-          <div
-            onClick={() => setFlipped((f) => !f)}
-            style={{
-              width: "100%",
-              maxWidth: 540,
-              minHeight: 280,
-              background: flipped ? "var(--surface-3)" : "var(--surface-2)",
-              border: `2px solid ${flipped ? deck.color : "var(--border)"}`,
-              borderRadius: "var(--radius-xl)",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "32px 40px",
-              textAlign: "center",
-              cursor: "pointer",
-              transition: "all 200ms",
-              userSelect: "none",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 9,
-                fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: "0.1em",
-                color: flipped ? deck.color : "var(--text-faint)",
-                marginBottom: 16,
-              }}
-            >
-              {flipped ? "Respuesta" : "Pregunta · haz clic para revelar"}
-            </div>
-            <div
-              style={{
-                fontSize: 18,
-                fontWeight: 600,
-                color: "var(--text)",
-                lineHeight: 1.5,
-              }}
-            >
-              {flipped ? card.back : card.front}
-            </div>
-            {!flipped && (
-              <div
-                style={{
-                  marginTop: 24,
-                  fontSize: 10,
-                  color: "var(--text-faint)",
-                  padding: "4px 12px",
-                  background: "var(--surface-3)",
-                  borderRadius: 9999,
-                  border: "1px solid var(--border)",
-                }}
-              >
-                clic para revelar
-              </div>
-            )}
-          </div>
-
-          {/* Botones */}
-          <div style={{ height: 52, display: "flex", alignItems: "center" }}>
-            {flipped ? (
-              <div style={{ display: "flex", gap: 16 }}>
-                <button
-                  onClick={() => handleAnswer(false)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "12px 28px",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    borderRadius: "var(--radius-md)",
-                    fontFamily: "inherit",
-                    background: "rgba(248,113,113,0.12)",
-                    color: "var(--red)",
-                    border: "1px solid rgba(248,113,113,0.3)",
-                    cursor: "pointer",
-                    transition: "all 140ms",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = "rgba(248,113,113,0.22)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "rgba(248,113,113,0.12)")
-                  }
-                >
-                  ✗ No la sé
-                </button>
-                <button
-                  onClick={() => handleAnswer(true)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "12px 28px",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    borderRadius: "var(--radius-md)",
-                    fontFamily: "inherit",
-                    background: "rgba(132,204,22,0.12)",
-                    color: "#84cc16",
-                    border: "1px solid rgba(132,204,22,0.3)",
-                    cursor: "pointer",
-                    transition: "all 140ms",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background = "rgba(132,204,22,0.22)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "rgba(132,204,22,0.12)")
-                  }
-                >
-                  ✓ La sé
-                </button>
-              </div>
-            ) : (
-              <p style={{ fontSize: 12, color: "var(--text-faint)" }}>
-                Revela la respuesta antes de responder
-              </p>
-            )}
-          </div>
-
-          <button
-            onClick={onClose}
-            style={{
-              fontSize: 11,
-              color: "var(--text-faint)",
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              fontFamily: "inherit",
-            }}
-          >
-            Salir del modo estudio
-          </button>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -1209,12 +871,13 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
   const deleteFlashCard = useAppStore((s) => s.deleteFlashCard);
   const resetDeck = useAppStore((s) => s.resetDeck);
   const [showAdd, setShowAdd] = useState(false);
-  const [studying, setStudying] = useState(false);
+  const [studying, setStudying] = useState<"due" | "all" | null>(null);
   const [showGenerate, setShowGenerate] = useState(false);
   const [editingCard, setEditingCard] = useState<FlashCard | null>(null);
 
   const known = deck.cards.filter((c) => c.known).length;
   const unknown = deck.cards.length - known;
+  const dueToday = dueCards(deck, localISODate()).length;
   const pct = deck.cards.length > 0 ? (known / deck.cards.length) * 100 : 0;
 
   return (
@@ -1294,7 +957,27 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
             <Plus size={11} /> Carta
           </button>
           <button
-            onClick={() => setStudying(true)}
+            onClick={() => setStudying("all")}
+            disabled={deck.cards.length === 0}
+            title="Estudiar todas las tarjetas, sin importar su fecha"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              fontSize: 11,
+              padding: "5px 10px",
+              borderRadius: "var(--radius-sm)",
+              fontFamily: "inherit",
+              border: "1px solid var(--border-2)",
+              background: "var(--surface-3)",
+              color: "var(--text-muted)",
+              cursor: deck.cards.length > 0 ? "pointer" : "default",
+            }}
+          >
+            Todas
+          </button>
+          <button
+            onClick={() => setStudying("due")}
             disabled={deck.cards.length === 0}
             style={{
               display: "flex",
@@ -1315,7 +998,7 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
               cursor: deck.cards.length > 0 ? "pointer" : "default",
             }}
           >
-            <BookOpen size={11} /> Estudiar
+            <BookOpen size={11} /> Repasar{dueToday > 0 ? ` (${dueToday})` : ""}
           </button>
           <button
             onClick={() => setShowGenerate(true)}
@@ -1527,7 +1210,9 @@ function DeckView({ deck, onBack }: { deck: FlashDeck; onBack: () => void }) {
       {showAdd && (
         <NewCardModal deck={deck} onClose={() => setShowAdd(false)} />
       )}
-      {studying && <StudyMode deck={deck} onClose={() => setStudying(false)} />}
+      {studying && (
+        <StudyMode deck={deck} mode={studying} onClose={() => setStudying(null)} />
+      )}
       {showGenerate && (
         <GenerateModal deck={deck} onClose={() => setShowGenerate(false)} />
       )}
