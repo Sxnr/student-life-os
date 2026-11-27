@@ -11,6 +11,7 @@ import { useAuth } from "./hooks/useAuth";
 import AuthPage from "./pages/AuthPage";
 import { useSync } from "./hooks/useSync";
 import { useHashRoute } from "./hooks/useHashRoute";
+import { useDeadlineAlerts } from "./hooks/useDeadlineAlerts";
 
 // Las páginas se cargan bajo demanda (code splitting); Hoy y Overview van en el bundle inicial.
 const TasksPage = lazy(() => import("./pages/TasksPage"));
@@ -48,6 +49,7 @@ export default function App() {
   const { user, loading } = useAuth();
 
   useSync();
+  useDeadlineAlerts();
 
   useTheme();
 

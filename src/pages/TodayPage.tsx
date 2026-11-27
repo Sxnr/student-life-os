@@ -16,6 +16,7 @@ import { localISODate } from "../lib/dates";
 import { classesToday, dueTasks, greeting, habitsForToday, upcomingEvents } from "../lib/today";
 import type { ClassToday, DueTask } from "../lib/today";
 import { cardsDueCount } from "../lib/srs";
+import { notificationPermission, requestNotifications, notify } from "../lib/notify";
 
 const WHEN_LABEL: Record<DueTask["when"], { text: string; color: string }> = {
   overdue: { text: "Vencida", color: "var(--red)" },
@@ -90,6 +91,7 @@ export default function TodayPage({ onNavigate }: { onNavigate: (page: Page) => 
         <p style={{ margin: 0, fontSize: 13, color: "var(--text-muted)", textWrap: "pretty" }}>
           {summary.length ? `Tienes ${summary.join(", ")}.` : "Día despejado: nada urgente por ahora."}
         </p>
+        <NotificationsPrompt />
       </header>
 
       <div
@@ -213,6 +215,46 @@ export default function TodayPage({ onNavigate }: { onNavigate: (page: Page) => 
 }
 
 // ── Piezas ────────────────────────────────────────────────────────────────
+function NotificationsPrompt() {
+  const [permission, setPermission] = useState(notificationPermission);
+  if (permission === "granted" || permission === "unsupported") return null;
+
+  async function enable() {
+    const ok = await requestNotifications();
+    setPermission(notificationPermission());
+    if (ok) notify("Avisos activados", "Te avisaremos de entregas y eventos mientras la app esté abierta.");
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "8px 12px",
+        borderRadius: "var(--radius-md)",
+        border: "1px solid var(--border)",
+        background: "var(--surface)",
+        fontSize: 12,
+        color: "var(--text-muted)",
+      }}
+    >
+      <Bell size={14} style={{ color: "var(--accent)" }} aria-hidden />
+      {permission === "denied" ? (
+        <span>Los avisos están bloqueados. Actívalos desde la configuración del sitio en tu navegador.</span>
+      ) : (
+        <>
+          <span>Recibe avisos de entregas y eventos (mientras la app esté abierta).</span>
+          <button onClick={enable} style={{ ...linkButton, color: "var(--accent)" }}>
+            Activar avisos
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Card({
   title,
   icon: Icon,

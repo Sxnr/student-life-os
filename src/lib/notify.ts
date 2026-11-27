@@ -1,0 +1,75 @@
+// Notificaciones del navegador y sonido. Funcionan mientras la app está
+// abierta en alguna pestaña (no hay servidor de push).
+import type { CalendarEvent, Task } from "../types";
+import { localISODate } from "./dates";
+
+export function notificationsSupported(): boolean {
+  return typeof window !== "undefined" && "Notification" in window;
+}
+
+export function notificationPermission(): NotificationPermission | "unsupported" {
+  return notificationsSupported() ? Notification.permission : "unsupported";
+}
+
+export async function requestNotifications(): Promise<boolean> {
+  if (!notificationsSupported()) return false;
+  if (Notification.permission === "granted") return true;
+  return (await Notification.requestPermission()) === "granted";
+}
+
+export function notify(title: string, body: string, tag?: string): void {
+  if (notificationPermission() !== "granted") return;
+  try {
+    new Notification(title, { body, tag, icon: "/favicon.svg" });
+  } catch {
+    // Algunos navegadores móviles solo permiten notificar desde un service worker
+  }
+}
+
+/** Campanita corta generada con Web Audio (sin archivos de sonido). */
+export function playChime(): void {
+  try {
+    const ctx = new AudioContext();
+    [880, 1320].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.18;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.65);
+    });
+    setTimeout(() => void ctx.close(), 1200);
+  } catch {
+    // Sin audio disponible: no pasa nada
+  }
+}
+
+export interface Alert {
+  key: string;
+  title: string;
+  body: string;
+}
+
+/** Qué avisar ahora: tareas que vencen hoy o mañana y eventos de hoy. */
+export function pendingAlerts(tasks: Task[], events: CalendarEvent[], now: Date): Alert[] {
+  const today = localISODate(0, now);
+  const tomorrow = localISODate(1, now);
+  const alerts: Alert[] = [];
+  for (const t of tasks) {
+    if (t.status === "done" || !t.due) continue;
+    if (t.due === today)
+      alerts.push({ key: `task:${t.id}:${today}:due-today`, title: "Entrega hoy", body: t.subject ? `${t.name} · ${t.subject}` : t.name });
+    else if (t.due === tomorrow)
+      alerts.push({ key: `task:${t.id}:${today}:due-tomorrow`, title: "Entrega mañana", body: t.subject ? `${t.name} · ${t.subject}` : t.name });
+  }
+  for (const e of events) {
+    if (e.date === today)
+      alerts.push({ key: `event:${e.id}:${today}`, title: "Hoy en tu calendario", body: e.description ? `${e.title} · ${e.description}` : e.title });
+  }
+  return alerts;
+}

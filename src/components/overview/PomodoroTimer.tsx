@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Play, Pause, RotateCcw, SkipForward, Timer } from 'lucide-react'
+import { notify, playChime } from '../../lib/notify'
 import { useAppStore } from '../../store/useAppStore'
 
 // ─── Modos ───────────────────────────────────────────────────────────
@@ -36,6 +37,20 @@ export default function PomodoroTimer() {
 
   const [total,     setTotal]     = useState(MODES[0].seconds)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const prevRemaining = useRef(remaining)
+
+  // Al llegar a 0: sonido + notificación (si están permitidas)
+  useEffect(() => {
+    if (prevRemaining.current > 0 && remaining === 0) {
+      playChime()
+      notify(
+        mode === 'focus' ? '¡Pomodoro terminado!' : 'Fin del descanso',
+        mode === 'focus' ? 'Toma un descanso de 5 minutos.' : 'Hora de volver a concentrarte.',
+        'pomodoro',
+      )
+    }
+    prevRemaining.current = remaining
+  }, [remaining, mode])
 
   // Limpia el intervalo al desmontar
   useEffect(() => () => {
