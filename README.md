@@ -90,10 +90,6 @@ React 19 · TypeScript · Vite 8 (React Compiler) · Zustand · Supabase · Rech
 
 App estática: `npm run build` y sube `dist/` a Vercel, Netlify o similar. Configura las variables de entorno en la plataforma y agrega la URL del deploy en Supabase → Authentication → URL Configuration (necesario para Google OAuth).
 
-## 🤝 Desarrollo con Claude Code
-
-Las instrucciones para agentes están en [`CLAUDE.md`](CLAUDE.md) y las skills del proyecto en `.claude/skills/`.
-
 ## 📝 Licencia
 
 MIT © [Francisco Carrera](https://github.com/Sxnr)

@@ -163,7 +163,7 @@ const fromDB = {
     members: r.members,
     nextSession: r.next_session,
     color: r.color,
-    sessions: [],
+    sessions: r.sessions ?? [],
   }),
   habit: (r: DBRow): Habit => ({
     id: r.id,
@@ -204,6 +204,46 @@ const fromDB = {
     content: r.content ?? "",
     mood: r.mood,
     tags: r.tags ?? [],
+  }),
+  todo: (r: DBRow): TodoItem => ({ id: r.id, text: r.text, done: r.done }),
+  goal_: (r: DBRow): GoalItem => ({
+    id: r.id,
+    label: r.label,
+    progress: Number(r.progress),
+    color: r.color,
+    target: r.target ?? undefined,
+    unit: r.unit ?? undefined,
+  }),
+  event: (r: DBRow): CalendarEvent => ({
+    id: r.id,
+    title: r.title,
+    date: r.date,
+    color: r.color,
+    description: r.description ?? undefined,
+  }),
+  timeEntry: (r: DBRow): TimeEntry => ({
+    id: r.id,
+    subject: r.subject,
+    date: r.date,
+    duration: r.duration,
+    note: r.note ?? "",
+  }),
+  grades: (r: DBRow): SubjectGrades => ({
+    id: r.id,
+    subject: r.subject,
+    items: r.items ?? [],
+    passingGrade: Number(r.passing_grade),
+    maxGrade: Number(r.max_grade),
+  }),
+  resource: (r: DBRow): Resource => ({
+    id: r.id,
+    title: r.title,
+    url: r.url,
+    type: r.type,
+    subject: r.subject ?? "",
+    notes: r.notes ?? "",
+    starred: r.starred,
+    addedAt: r.added_at,
   }),
   gratitude: (r: DBRow): GratitudeEntry => ({
     id: r.id,
@@ -268,6 +308,14 @@ const toDB = {
     }
     return r;
   },
+  resource: (d: Partial<Resource>) => {
+    const r: DBRow = { ...d };
+    if ("addedAt" in r) {
+      r.added_at = r.addedAt;
+      delete r.addedAt;
+    }
+    return r;
+  },
   milestone: (d: Partial<Milestone>) => {
     const r: DBRow = { ...d };
     if ("dueDate" in r) {
@@ -287,6 +335,67 @@ const toDB = {
     ...(d.Sat !== undefined && { sat: d.Sat }),
   }),
 };
+
+// ─── Helpers de escritura remota ─────────────────────────────────────────────
+// Para los módulos simples: misma forma en store y en DB salvo los nombres
+// en snake_case que resuelve cada llamador.
+function remoteInsert(table: string, uid: string | null, row: DBRow) {
+  if (uid)
+    syncDB(
+      `${table}.insert`,
+      supabase.from(table).insert({ ...row, user_id: uid }),
+    );
+}
+function remoteUpdate(
+  table: string,
+  uid: string | null,
+  id: string,
+  patch: DBRow,
+) {
+  if (uid)
+    syncDB(
+      `${table}.update`,
+      supabase.from(table).update(patch).eq("id", id).eq("user_id", uid),
+    );
+}
+function remoteDelete(table: string, uid: string | null, id: string) {
+  if (uid)
+    syncDB(
+      `${table}.delete`,
+      supabase.from(table).delete().eq("id", id).eq("user_id", uid),
+    );
+}
+function remoteSettings(s: AppState) {
+  if (s.userId)
+    syncDB(
+      "user_settings.upsert",
+      supabase.from("user_settings").upsert(
+        {
+          user_id: s.userId,
+          wheel_labels: s.wheelLabels,
+          wheel_values: s.wheelValues,
+          accent_color: s.accentColor,
+          base_theme: s.baseTheme,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      ),
+    );
+}
+function remoteGrades(uid: string | null, sg: SubjectGrades | undefined) {
+  if (uid && sg)
+    syncDB(
+      "subject_grades.upsert",
+      supabase.from("subject_grades").upsert({
+        id: sg.id,
+        user_id: uid,
+        subject: sg.subject,
+        items: sg.items,
+        passing_grade: sg.passingGrade,
+        max_grade: sg.maxGrade,
+      }),
+    );
+}
 
 // ─── Interface ───────────────────────────────────────────────────────────────
 interface AppState {
@@ -483,6 +592,13 @@ export const useAppStore = create<AppState>()(
           { data: transactions },
           { data: diaryEntries },
           { data: gratitudeEntries },
+          { data: todos },
+          { data: goalsRows },
+          { data: events },
+          { data: timeEntries },
+          { data: grades },
+          { data: resources },
+          { data: settings },
         ] = await Promise.all([
           supabase.from("courses").select("*").eq("user_id", uid),
           supabase.from("tasks").select("*").eq("user_id", uid),
@@ -507,6 +623,21 @@ export const useAppStore = create<AppState>()(
           supabase.from("transactions").select("*").eq("user_id", uid),
           supabase.from("diary_entries").select("*").eq("user_id", uid),
           supabase.from("gratitude_entries").select("*").eq("user_id", uid),
+          supabase
+            .from("todos")
+            .select("*")
+            .eq("user_id", uid)
+            .order("created_at"),
+          supabase.from("goals").select("*").eq("user_id", uid),
+          supabase.from("calendar_events").select("*").eq("user_id", uid),
+          supabase.from("time_entries").select("*").eq("user_id", uid),
+          supabase.from("subject_grades").select("*").eq("user_id", uid),
+          supabase.from("resources").select("*").eq("user_id", uid),
+          supabase
+            .from("user_settings")
+            .select("*")
+            .eq("user_id", uid)
+            .maybeSingle(),
         ]);
 
         set({
@@ -531,10 +662,11 @@ export const useAppStore = create<AppState>()(
           studyGroups: groups?.length
             ? groups.map((g) => ({
                 ...fromDB.group(g),
-                // Las sesiones solo viven en local: no perderlas al sincronizar
-                sessions:
-                  get().studyGroups.find((lg) => lg.id === g.id)?.sessions ??
-                  [],
+                // Si la base aún no tiene sesiones, conservar las locales
+                sessions: g.sessions?.length
+                  ? g.sessions
+                  : (get().studyGroups.find((lg) => lg.id === g.id)?.sessions ??
+                    []),
               }))
             : get().studyGroups,
           habits: habits?.length ? habits.map(fromDB.habit) : get().habits,
@@ -553,6 +685,24 @@ export const useAppStore = create<AppState>()(
           gratitudeEntries: gratitudeEntries?.length
             ? gratitudeEntries.map(fromDB.gratitude)
             : get().gratitudeEntries,
+          todos: todos?.length ? todos.map(fromDB.todo) : get().todos,
+          goals: goalsRows?.length ? goalsRows.map(fromDB.goal_) : get().goals,
+          events: events?.length ? events.map(fromDB.event) : get().events,
+          timeEntries: timeEntries?.length
+            ? timeEntries.map(fromDB.timeEntry)
+            : get().timeEntries,
+          subjectGrades: grades?.length
+            ? grades.map(fromDB.grades)
+            : get().subjectGrades,
+          resources: resources?.length
+            ? resources.map(fromDB.resource)
+            : get().resources,
+          ...(settings && {
+            wheelLabels: settings.wheel_labels ?? get().wheelLabels,
+            wheelValues: settings.wheel_values ?? get().wheelValues,
+            accentColor: settings.accent_color ?? get().accentColor,
+            baseTheme: settings.base_theme ?? get().baseTheme,
+          }),
         });
       },
 
@@ -643,20 +793,26 @@ export const useAppStore = create<AppState>()(
           );
       },
 
-      // ── Todos (local) ────────────────────────────────────────────────────────
+      // ── Todos ────────────────────────────────────────────────────────────────
       todos: DEFAULT_TODOS,
-      addTodo: (text) =>
-        set((s) => ({
-          todos: [...s.todos, { id: nanoid(), text, done: false }],
-        })),
-      toggleTodo: (id) =>
+      addTodo: (text) => {
+        const todo = { id: nanoid(), text, done: false };
+        set((s) => ({ todos: [...s.todos, todo] }));
+        remoteInsert("todos", get().userId, todo);
+      },
+      toggleTodo: (id) => {
         set((s) => ({
           todos: s.todos.map((t) =>
             t.id === id ? { ...t, done: !t.done } : t,
           ),
-        })),
-      deleteTodo: (id) =>
-        set((s) => ({ todos: s.todos.filter((t) => t.id !== id) })),
+        }));
+        const todo = get().todos.find((t) => t.id === id);
+        if (todo) remoteUpdate("todos", get().userId, id, { done: todo.done });
+      },
+      deleteTodo: (id) => {
+        set((s) => ({ todos: s.todos.filter((t) => t.id !== id) }));
+        remoteDelete("todos", get().userId, id);
+      },
 
       // ── Reminders ────────────────────────────────────────────────────────────
       reminders: DEFAULT_REMINDERS,
@@ -680,35 +836,48 @@ export const useAppStore = create<AppState>()(
           );
       },
 
-      // ── Wheel (local) ────────────────────────────────────────────────────────
+      // ── Wheel ────────────────────────────────────────────────────────────────
       wheelLabels: DEFAULT_WHEEL_LABELS,
       wheelValues: DEFAULT_WHEEL_VALUES,
-      updateWheelValue: (index, value) =>
+      updateWheelValue: (index, value) => {
         set((s) => {
           const next = [...s.wheelValues];
           next[index] = value;
           return { wheelValues: next };
-        }),
-      updateWheelLabel: (index, label) =>
+        });
+        remoteSettings(get());
+      },
+      updateWheelLabel: (index, label) => {
         set((s) => {
           const next = [...s.wheelLabels];
           next[index] = label;
           return { wheelLabels: next };
-        }),
+        });
+        remoteSettings(get());
+      },
 
-      // ── Goals (local) ────────────────────────────────────────────────────────
+      // ── Goals ────────────────────────────────────────────────────────────────
       goals: DEFAULT_GOALS,
-      addGoal: (goal) => set((s) => ({ goals: [...s.goals, goal] })),
-      updateGoal: (id, progress) =>
+      addGoal: (goal) => {
+        set((s) => ({ goals: [...s.goals, goal] }));
+        remoteInsert("goals", get().userId, goal);
+      },
+      updateGoal: (id, progress) => {
         set((s) => ({
           goals: s.goals.map((g) => (g.id === id ? { ...g, progress } : g)),
-        })),
-      updateGoalFull: (id, data) =>
+        }));
+        remoteUpdate("goals", get().userId, id, { progress });
+      },
+      updateGoalFull: (id, data) => {
         set((s) => ({
           goals: s.goals.map((g) => (g.id === id ? { ...g, ...data } : g)),
-        })),
-      deleteGoal: (id) =>
-        set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
+        }));
+        remoteUpdate("goals", get().userId, id, data);
+      },
+      deleteGoal: (id) => {
+        set((s) => ({ goals: s.goals.filter((g) => g.id !== id) }));
+        remoteDelete("goals", get().userId, id);
+      },
 
       // ── Timetable ────────────────────────────────────────────────────────────
       timetable: DEFAULT_TIMETABLE,
@@ -776,46 +945,52 @@ export const useAppStore = create<AppState>()(
           );
       },
 
-      // ── Time Tracker (local) ─────────────────────────────────────────────────
+      // ── Time Tracker ─────────────────────────────────────────────────────────
       timeEntries: DEFAULT_TIME_ENTRIES,
-      addTimeEntry: (entry) =>
-        set((s) => ({
-          timeEntries: [{ ...entry, id: nanoid() }, ...s.timeEntries],
-        })),
-      deleteTimeEntry: (id) =>
-        set((s) => ({ timeEntries: s.timeEntries.filter((e) => e.id !== id) })),
+      addTimeEntry: (entry) => {
+        const row = { ...entry, id: nanoid() };
+        set((s) => ({ timeEntries: [row, ...s.timeEntries] }));
+        remoteInsert("time_entries", get().userId, row);
+      },
+      deleteTimeEntry: (id) => {
+        set((s) => ({ timeEntries: s.timeEntries.filter((e) => e.id !== id) }));
+        remoteDelete("time_entries", get().userId, id);
+      },
 
-      // ── Grade Tracker (local) ────────────────────────────────────────────────
+      // ── Grade Tracker ────────────────────────────────────────────────────────
       subjectGrades: DEFAULT_SUBJECT_GRADES,
-      initSubjectGrades: (subject) =>
-        set((s) => {
-          if (s.subjectGrades.find((sg) => sg.subject === subject)) return s;
-          return {
-            subjectGrades: [
-              ...s.subjectGrades,
-              {
-                id: nanoid(),
-                subject,
-                items: [],
-                passingGrade: 4.0,
-                maxGrade: 7.0,
-              },
-            ],
-          };
-        }),
-      deleteSubjectGrades: (id) =>
+      initSubjectGrades: (subject) => {
+        if (get().subjectGrades.find((sg) => sg.subject === subject)) return;
+        const sg: SubjectGrades = {
+          id: nanoid(),
+          subject,
+          items: [],
+          passingGrade: 4.0,
+          maxGrade: 7.0,
+        };
+        set((s) => ({ subjectGrades: [...s.subjectGrades, sg] }));
+        remoteGrades(get().userId, sg);
+      },
+      deleteSubjectGrades: (id) => {
         set((s) => ({
           subjectGrades: s.subjectGrades.filter((sg) => sg.id !== id),
-        })),
-      addGradeItem: (subjectId, item) =>
+        }));
+        remoteDelete("subject_grades", get().userId, id);
+      },
+      addGradeItem: (subjectId, item) => {
         set((s) => ({
           subjectGrades: s.subjectGrades.map((sg) =>
             sg.id === subjectId
               ? { ...sg, items: [...sg.items, { ...item, id: nanoid() }] }
               : sg,
           ),
-        })),
-      updateGradeItem: (subjectId, itemId, data) =>
+        }));
+        remoteGrades(
+          get().userId,
+          get().subjectGrades.find((sg) => sg.id === subjectId),
+        );
+      },
+      updateGradeItem: (subjectId, itemId, data) => {
         set((s) => ({
           subjectGrades: s.subjectGrades.map((sg) =>
             sg.id === subjectId
@@ -827,32 +1002,55 @@ export const useAppStore = create<AppState>()(
                 }
               : sg,
           ),
-        })),
-      deleteGradeItem: (subjectId, itemId) =>
+        }));
+        remoteGrades(
+          get().userId,
+          get().subjectGrades.find((sg) => sg.id === subjectId),
+        );
+      },
+      deleteGradeItem: (subjectId, itemId) => {
         set((s) => ({
           subjectGrades: s.subjectGrades.map((sg) =>
             sg.id === subjectId
               ? { ...sg, items: sg.items.filter((gi) => gi.id !== itemId) }
               : sg,
           ),
-        })),
+        }));
+        remoteGrades(
+          get().userId,
+          get().subjectGrades.find((sg) => sg.id === subjectId),
+        );
+      },
 
-      // ── Calendar Events (local) ──────────────────────────────────────────────
+      // ── Calendar Events ──────────────────────────────────────────────────────
       events: DEFAULT_EVENTS,
-      addEvent: (data) =>
-        set((s) => ({ events: [...s.events, { ...data, id: nanoid() }] })),
-      updateEvent: (id, data) =>
+      addEvent: (data) => {
+        const ev = { ...data, id: nanoid() };
+        set((s) => ({ events: [...s.events, ev] }));
+        remoteInsert("calendar_events", get().userId, ev);
+      },
+      updateEvent: (id, data) => {
         set((s) => ({
           events: s.events.map((e) => (e.id === id ? { ...e, ...data } : e)),
-        })),
-      deleteEvent: (id) =>
-        set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
+        }));
+        remoteUpdate("calendar_events", get().userId, id, data);
+      },
+      deleteEvent: (id) => {
+        set((s) => ({ events: s.events.filter((e) => e.id !== id) }));
+        remoteDelete("calendar_events", get().userId, id);
+      },
 
-      // ── Theme (local) ────────────────────────────────────────────────────────
+      // ── Theme ────────────────────────────────────────────────────────────────
       accentColor: "lime" as AccentColor,
       baseTheme: "dark" as BaseTheme,
-      setAccentColor: (c) => set({ accentColor: c }),
-      setBaseTheme: (t) => set({ baseTheme: t }),
+      setAccentColor: (c) => {
+        set({ accentColor: c });
+        remoteSettings(get());
+      },
+      setBaseTheme: (t) => {
+        set({ baseTheme: t });
+        remoteSettings(get());
+      },
 
       // ── Flashcards ───────────────────────────────────────────────────────────
       flashDecks: [],
@@ -1017,33 +1215,39 @@ export const useAppStore = create<AppState>()(
           );
       },
 
-      // ── Resources (local) ────────────────────────────────────────────────────
+      // ── Resources ────────────────────────────────────────────────────────────
       resources: [],
-      addResource: (r) =>
-        set((s) => ({
-          resources: [
-            {
-              ...r,
-              id: nanoid(),
-              addedAt: new Date().toISOString().split("T")[0],
-            },
-            ...s.resources,
-          ],
-        })),
-      deleteResource: (id) =>
-        set((s) => ({ resources: s.resources.filter((r) => r.id !== id) })),
-      toggleStarred: (id) =>
+      addResource: (r) => {
+        const res = {
+          ...r,
+          id: nanoid(),
+          addedAt: new Date().toISOString().split("T")[0],
+        };
+        set((s) => ({ resources: [res, ...s.resources] }));
+        remoteInsert("resources", get().userId, toDB.resource(res));
+      },
+      deleteResource: (id) => {
+        set((s) => ({ resources: s.resources.filter((r) => r.id !== id) }));
+        remoteDelete("resources", get().userId, id);
+      },
+      toggleStarred: (id) => {
         set((s) => ({
           resources: s.resources.map((r) =>
             r.id === id ? { ...r, starred: !r.starred } : r,
           ),
-        })),
-      updateResource: (id, data) =>
+        }));
+        const res = get().resources.find((r) => r.id === id);
+        if (res)
+          remoteUpdate("resources", get().userId, id, { starred: res.starred });
+      },
+      updateResource: (id, data) => {
         set((s) => ({
           resources: s.resources.map((r) =>
             r.id === id ? { ...r, ...data } : r,
           ),
-        })),
+        }));
+        remoteUpdate("resources", get().userId, id, toDB.resource(data));
+      },
 
       // ── Study Groups ──────────────────────────────────────────────────────────
       studyGroups: [],
@@ -1074,14 +1278,20 @@ export const useAppStore = create<AppState>()(
               .eq("user_id", uid),
           );
       },
-      addStudySession: (groupId, s_) =>
+      addStudySession: (groupId, s_) => {
         set((s) => ({
           studyGroups: s.studyGroups.map((g) =>
             g.id === groupId
               ? { ...g, sessions: [...g.sessions, { ...s_, id: nanoid() }] }
               : g,
           ),
-        })),
+        }));
+        const group = get().studyGroups.find((g) => g.id === groupId);
+        if (group)
+          remoteUpdate("study_groups", get().userId, groupId, {
+            sessions: group.sessions,
+          });
+      },
       updateStudyGroup: (id, data) => {
         set((s) => ({
           studyGroups: s.studyGroups.map((g) =>

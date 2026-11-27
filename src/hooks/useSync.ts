@@ -3,12 +3,16 @@ import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
 import {
   DEFAULT_COURSES, DEFAULT_TASKS, DEFAULT_REMINDERS, DEFAULT_TIMETABLE,
+  DEFAULT_TODOS, DEFAULT_GOALS, DEFAULT_EVENTS,
 } from '../data/defaults'
 
 // Los datos demo tienen IDs fijos ('t1', 'cs401'…). Como el id es la PK en
 // Supabase, subirlos haría chocar a cualquier segundo usuario: se excluyen.
 const DEMO_IDS = new Set(
-  [DEFAULT_COURSES, DEFAULT_TASKS, DEFAULT_REMINDERS, DEFAULT_TIMETABLE]
+  [
+    DEFAULT_COURSES, DEFAULT_TASKS, DEFAULT_REMINDERS, DEFAULT_TIMETABLE,
+    DEFAULT_TODOS, DEFAULT_GOALS, DEFAULT_EVENTS,
+  ]
     .flat()
     .map(item => item.id),
 )
@@ -130,7 +134,8 @@ async function migrateLocalToSupabase(uid: string) {
       store.studyGroups.map(g => ({
         id: g.id, name: g.name, subject: g.subject,
         description: g.description, members: g.members,
-        next_session: g.nextSession, color: g.color, user_id: uid,
+        next_session: g.nextSession, color: g.color,
+        sessions: g.sessions, user_id: uid,
       }))
     ))
 
@@ -175,6 +180,49 @@ async function migrateLocalToSupabase(uid: string) {
     .forEach(r => console.error('[sync] migración:', r.error?.message))
 }
 
+async function tableIsEmpty(table: string, uid: string): Promise<boolean> {
+  const { count, error } = await supabase
+    .from(table)
+    .select('*', { count: 'exact', head: true })
+    .eq('user_id', uid)
+  return !error && (count ?? 0) === 0
+}
+
+// Módulos que antes eran solo locales: se suben tabla por tabla, solo si la
+// tabla remota está vacía (así no se duplican al entrar desde otro equipo).
+async function migrateLocalOnlyModules(uid: string) {
+  const s = useAppStore.getState()
+  const tables: [string, object[]][] = [
+    ['todos', withoutDemo(s.todos)],
+    ['goals', withoutDemo(s.goals)],
+    ['calendar_events', withoutDemo(s.events)],
+    ['time_entries', s.timeEntries],
+    ['subject_grades', s.subjectGrades.map(g => ({
+      id: g.id, subject: g.subject, items: g.items,
+      passing_grade: g.passingGrade, max_grade: g.maxGrade,
+    }))],
+    ['resources', s.resources.map(({ addedAt, ...r }) => ({ ...r, added_at: addedAt }))],
+  ]
+  await Promise.all(tables.map(async ([table, rows]) => {
+    if (!rows.length || !(await tableIsEmpty(table, uid))) return
+    const { error } = await supabase
+      .from(table)
+      .insert(rows.map(r => ({ ...r, user_id: uid })))
+    if (error) console.error(`[sync] migración ${table}:`, error.message)
+  }))
+
+  const { data: settings } = await supabase
+    .from('user_settings').select('user_id').eq('user_id', uid).maybeSingle()
+  if (!settings) {
+    const { error } = await supabase.from('user_settings').insert({
+      user_id: uid,
+      wheel_labels: s.wheelLabels, wheel_values: s.wheelValues,
+      accent_color: s.accentColor, base_theme: s.baseTheme,
+    })
+    if (error) console.error('[sync] migración user_settings:', error.message)
+  }
+}
+
 export function useSync() {
   const setUserId  = useAppStore(s => s.setUserId)
   const initFromDB = useAppStore(s => s.initFromDB)
@@ -195,6 +243,7 @@ export function useSync() {
           // Intentar migrar en cualquier SIGNED_IN — la función decide si hay que hacerlo
           if (event === 'SIGNED_IN') {
             await migrateLocalToSupabase(session.user.id)
+            await migrateLocalOnlyModules(session.user.id)
           }
           initFromDB()
         } else {
