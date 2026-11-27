@@ -28,7 +28,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
 import ThemeSelector from "../ui/ThemeSelector";
-import { Settings2, Plus, Trash2, BellPlus } from "lucide-react";
+import { Settings2, Plus, Trash2, BellPlus, Search } from "lucide-react";
 import GoalModal from "../goals/GoalModal";
 import type { GoalItem } from "../../types";
 import type { Page } from "../../types";
@@ -142,7 +142,9 @@ function NavLink({
           : "2px solid transparent",
         transition: "all 120ms",
         cursor: "pointer",
-        border: "none",
+        borderTop: "none",
+        borderRight: "none",
+        borderBottom: "none",
         fontFamily: "inherit",
       }}
       onMouseEnter={(e) => {
@@ -608,6 +610,39 @@ export default function Sidebar({
       }}
     >
       <Logo />
+
+      <button
+        onClick={() => onQuickAction("open-palette")}
+        aria-label="Buscar (Ctrl+K)"
+        style={{
+          margin: "12px 12px 0",
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "7px 10px",
+          borderRadius: 8,
+          border: "1px solid var(--border)",
+          background: "var(--surface-2)",
+          color: "var(--text-faint)",
+          fontSize: 12,
+          fontFamily: "inherit",
+          cursor: "pointer",
+        }}
+      >
+        <Search size={13} aria-hidden />
+        <span style={{ flex: 1, textAlign: "left" }}>Buscar…</span>
+        <kbd
+          style={{
+            fontFamily: "inherit",
+            fontSize: 10,
+            padding: "1px 5px",
+            borderRadius: 4,
+            border: "1px solid var(--border)",
+          }}
+        >
+          Ctrl K
+        </kbd>
+      </button>
 
       {/* Navegación */}
       <div style={{ paddingTop: 12 }}>

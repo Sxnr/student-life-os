@@ -1,13 +1,15 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import AppLayout from "./components/layout/AppLayout";
 import OverviewPage from "./pages/OverviewPage";
 import QuickActionModal from "./components/ui/QuickActionModal";
 import SyncErrorToast from "./components/ui/SyncErrorToast";
+import CommandPalette from "./components/ui/CommandPalette";
 import type { Page } from "./types";
 import { useTheme } from "./hooks/useTheme";
 import { useAuth } from "./hooks/useAuth";
 import AuthPage from "./pages/AuthPage";
 import { useSync } from "./hooks/useSync";
+import { useHashRoute } from "./hooks/useHashRoute";
 
 // Las páginas se cargan bajo demanda (code splitting); Overview va en el bundle inicial.
 const TasksPage = lazy(() => import("./pages/TasksPage"));
@@ -27,8 +29,21 @@ const DiarioPage = lazy(() => import("./pages/DiarioPage"));
 const GratitudPage = lazy(() => import("./pages/GratitudPage"));
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<Page>("overview");
+  const [currentPage, setCurrentPage] = useHashRoute();
   const [activeAction, setActiveAction] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Ctrl+K / ⌘K abre la paleta de comandos
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const { user, loading } = useAuth();
 
   useSync();
@@ -55,7 +70,8 @@ export default function App() {
   };
 
   function handleQuickAction(action: string) {
-    setActiveAction(action);
+    if (action === "open-palette") setPaletteOpen(true);
+    else setActiveAction(action);
   }
 
   if (loading)
@@ -88,6 +104,14 @@ export default function App() {
       </AppLayout>
 
       <SyncErrorToast />
+
+      {paletteOpen && (
+        <CommandPalette
+          onClose={() => setPaletteOpen(false)}
+          onNavigate={setCurrentPage}
+          onAction={handleQuickAction}
+        />
+      )}
 
       {activeAction && (
         <QuickActionModal

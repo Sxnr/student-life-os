@@ -97,11 +97,11 @@ describe('escrituras del store a Supabase', () => {
   })
 
   it('cambiar el tema guarda user_settings', async () => {
-    useAppStore.getState().setBaseTheme('light')
+    useAppStore.getState().setBaseTheme('midnight')
     await flush()
 
     expect(calls[0].table).toBe('user_settings')
     const [, [row]] = calls[0].ops[0] as [string, [Record<string, unknown>]]
-    expect(row).toMatchObject({ user_id: 'user-1', base_theme: 'light' })
+    expect(row).toMatchObject({ user_id: 'user-1', base_theme: 'midnight' })
   })
 })
