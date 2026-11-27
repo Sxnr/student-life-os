@@ -4,6 +4,7 @@ import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
 import type { SleepQuality } from "../types";
+import { toLocalISODate } from "../lib/dates";
 
 const QUALITY_LABELS: Record<SleepQuality, string> = {
   1: "Horrible", 2: "Mal", 3: "Regular", 4: "Bien", 5: "Excelente",
@@ -23,7 +24,7 @@ function calcHours(bedtime: string, wakeTime: string): number {
 
 function NewSleepModal({ onClose }: { onClose: () => void }) {
   const addSleepEntry = useAppStore((s) => s.addSleepEntry);
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalISODate(new Date());
   const [date, setDate] = useState(today);
   const [bedtime, setBedtime] = useState("23:00");
   const [wakeTime, setWakeTime] = useState("07:00");

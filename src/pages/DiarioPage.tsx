@@ -4,6 +4,7 @@ import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
 import type { Mood, DiaryEntry } from "../types";
+import { toLocalISODate } from "../lib/dates";
 
 const MOODS: { key: Mood; emoji: string; label: string; color: string }[] = [
   { key: "amazing",  emoji: "🤩", label: "Increíble", color: "#84cc16" },
@@ -45,7 +46,7 @@ function EntryModal({ entry, onClose }: { entry: DiaryEntry; onClose: () => void
 
 function NewEntryModal({ onClose }: { onClose: () => void }) {
   const addDiaryEntry = useAppStore((s) => s.addDiaryEntry);
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalISODate(new Date());
   const [date, setDate] = useState(today);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");

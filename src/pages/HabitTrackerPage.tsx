@@ -3,17 +3,18 @@ import { Plus, Trash2, Flame, Check } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
+import { toLocalISODate } from "../lib/dates";
 
 const HABIT_ICONS = ["💪","📚","🏃","🧘","💧","🥗","😴","🎯","✍️","🎵","🌿","🧠"];
 const HABIT_COLORS = ["#84cc16","#60a5fa","#a78bfa","#fbbf24","#f87171","#34d399","#fb923c","#22d3ee"];
-const TODAY = new Date().toISOString().split("T")[0];
+const TODAY = toLocalISODate(new Date());
 
 function getStreak(dates: string[]): number {
   if (!dates.includes(TODAY)) return 0;
   let streak = 0;
   const d = new Date();
   while (true) {
-    const s = d.toISOString().split("T")[0];
+    const s = toLocalISODate(d);
     if (dates.includes(s)) { streak++; d.setDate(d.getDate() - 1); }
     else break;
   }
@@ -24,7 +25,7 @@ function getLast7(): string[] {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - i));
-    return d.toISOString().split("T")[0];
+    return toLocalISODate(d);
   });
 }
 

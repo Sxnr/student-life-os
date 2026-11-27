@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Play, Pause, Square, Trash2, Clock } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
+import { toLocalISODate } from "../../lib/dates";
 
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600);
@@ -18,13 +19,13 @@ function fmtDuration(sec: number) {
   return `${m}m`;
 }
 
-const TODAY = new Date().toISOString().split("T")[0];
+const TODAY = toLocalISODate(new Date());
 
 function getWeekStart() {
   const d = new Date();
   const day = d.getDay();
   const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  return new Date(d.setDate(diff)).toISOString().split("T")[0];
+  return toLocalISODate(new Date(d.setDate(diff)));
 }
 
 // Colores para hasta 8 materias

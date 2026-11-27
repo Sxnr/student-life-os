@@ -4,6 +4,7 @@ import Modal from './Modal'
 import { Input, Select, Button } from './FormField'
 import { useAppStore } from '../../store/useAppStore'
 import type { TaskStatus, TaskPriority, ReminderUrgency } from '../../types'
+import { toLocalISODate } from '../../lib/dates'
 
 interface Props {
   action: string
@@ -59,7 +60,7 @@ function NewTaskForm({ onClose }: { onClose: () => void }) {
 // ─── Nuevo Evento ────────────────────────────────────────────────────
 function NewEventForm({ onClose }: { onClose: () => void }) {
   const addEvent = useAppStore(s => s.addEvent)
-  const today = new Date().toISOString().split('T')[0]
+  const today = toLocalISODate(new Date())
   const [form, setForm] = useState({
     title: '', date: today, color: 'blue', description: ''
   })

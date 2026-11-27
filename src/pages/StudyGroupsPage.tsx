@@ -4,6 +4,7 @@ import Modal from '../components/ui/Modal'
 import { Input, Button } from '../components/ui/FormField'
 import { useAppStore } from '../store/useAppStore'
 import type { StudyGroup } from '../types'
+import { toLocalISODate } from '../lib/dates'
 
 const GROUP_COLORS = ['#84cc16','#60a5fa','#a78bfa','#fbbf24','#f87171','#34d399']
 
@@ -82,7 +83,7 @@ function NewGroupModal({ onClose }: { onClose: () => void }) {
 function AddSessionModal({ group, onClose }: { group: StudyGroup; onClose: () => void }) {
   const addStudySession = useAppStore(s => s.addStudySession)
   const [form, setForm] = useState({
-    date:     new Date().toISOString().split('T')[0],
+    date:     toLocalISODate(new Date()),
     duration: 60,
     notes:    '',
   })

@@ -4,6 +4,7 @@ import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
 import type { WorkoutType } from "../types";
+import { toLocalISODate } from "../lib/dates";
 
 const WORKOUT_TYPES: { key: WorkoutType; label: string; icon: string; color: string }[] = [
   { key: "cardio",       label: "Cardio",        icon: "🏃", color: "#60a5fa" },
@@ -15,7 +16,7 @@ const WORKOUT_TYPES: { key: WorkoutType; label: string; icon: string; color: str
 
 function NewWorkoutModal({ onClose }: { onClose: () => void }) {
   const addWorkout = useAppStore((s) => s.addWorkout);
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalISODate(new Date());
   const [date, setDate] = useState(today);
   const [type, setType] = useState<WorkoutType>("fuerza");
   const [duration, setDuration] = useState("60");

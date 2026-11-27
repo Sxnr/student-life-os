@@ -4,6 +4,7 @@ import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
 import type { TransactionType, TransactionCategory } from "../types";
+import { toLocalISODate } from "../lib/dates";
 
 const CATEGORIES: { key: TransactionCategory; label: string; icon: string }[] = [
   { key: "comida",           label: "Comida",          icon: "🍔" },
@@ -21,7 +22,7 @@ function fmt(n: number) {
 
 function NewTransactionModal({ onClose }: { onClose: () => void }) {
   const addTransaction = useAppStore((s) => s.addTransaction);
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalISODate(new Date());
   const [date, setDate] = useState(today);
   const [type, setType] = useState<TransactionType>("gasto");
   const [category, setCategory] = useState<TransactionCategory>("comida");

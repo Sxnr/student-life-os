@@ -3,6 +3,7 @@ import type {
   CalendarEvent, TimetableSlot, GoalItem,
   TimeEntry, SubjectGrades,
 } from '../types'
+import { toLocalISODate } from '../lib/dates'
 
 export const DEFAULT_COURSES: Course[] = [
   { id: 'cs401',  name: 'Computación Científica', code: 'CS-401',  color: 'green',  progress: 72, thumb: 'https://images.unsplash.com/photo-1555099962-4199c345e5dd?w=320&q=70', pendingTasks: 3 },
@@ -58,7 +59,7 @@ const today = new Date()
 function isoDate(offset: number) {
   const d = new Date(today)
   d.setDate(d.getDate() + offset)
-  return d.toISOString().split('T')[0]
+  return toLocalISODate(d)
 }
 
 export const DEFAULT_EVENTS: CalendarEvent[] = [

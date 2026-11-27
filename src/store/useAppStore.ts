@@ -47,6 +47,7 @@ import {
   DEFAULT_SUBJECT_GRADES,
 } from "../data/defaults";
 import type { AccentColor, BaseTheme } from "../types";
+import { toLocalISODate } from "../lib/dates";
 
 // Fila cruda de Supabase. No hay tipos generados del esquema todavía
 // (`supabase gen types typescript`), así que los mappers fromDB/toDB son
@@ -1221,7 +1222,7 @@ export const useAppStore = create<AppState>()(
         const res = {
           ...r,
           id: nanoid(),
-          addedAt: new Date().toISOString().split("T")[0],
+          addedAt: toLocalISODate(new Date()),
         };
         set((s) => ({ resources: [res, ...s.resources] }));
         remoteInsert("resources", get().userId, toDB.resource(res));

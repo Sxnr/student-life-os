@@ -3,10 +3,11 @@ import { Trash2, Heart } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
+import { toLocalISODate } from "../lib/dates";
 
 function NewGratitudeModal({ onClose }: { onClose: () => void }) {
   const addGratitudeEntry = useAppStore((s) => s.addGratitudeEntry);
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalISODate(new Date());
   const [items, setItems] = useState(["", "", ""]);
   const [reflection, setReflection] = useState("");
 
@@ -89,14 +90,14 @@ export default function GratitudPage() {
   const deleteGratitudeEntry = useAppStore((s) => s.deleteGratitudeEntry);
   const [showNew, setShowNew] = useState(false);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = toLocalISODate(new Date());
   const todayEntry = gratitudeEntries.find((e) => e.date === today);
   const sorted = [...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date));
   const streak = (() => {
     let count = 0;
     const d = new Date();
     while (true) {
-      const s = d.toISOString().split("T")[0];
+      const s = toLocalISODate(d);
       if (gratitudeEntries.some((e) => e.date === s)) { count++; d.setDate(d.getDate() - 1); }
       else break;
     }
