@@ -4,17 +4,9 @@ import Modal from '../ui/Modal'
 import { Input, Button } from '../ui/FormField'
 import { useAppStore } from '../../store/useAppStore'
 import type { GradeItem, SubjectGrades } from '../../types'
+import { currentAverage as calcAvg, semesterAverage } from '../../lib/grades'
+import GradeCalculator from './GradeCalculator'
 
-// ── Cálculo de promedio ponderado ─────────────────────────────────
-function calcAvg(items: GradeItem[]): number | null {
-  if (items.length === 0) return null
-  const totalW = items.reduce((a, b) => a + b.weight, 0)
-  if (totalW === 0) {
-    return items.reduce((a, b) => a + b.score, 0) / items.length
-  }
-  const sum = items.reduce((a, b) => a + b.score * (b.weight / 100), 0)
-  return sum / (totalW / 100)
-}
 
 // ── Modal agregar/editar nota ─────────────────────────────────────
 function GradeItemModal({ subjectId, item, onClose }: {
@@ -158,7 +150,9 @@ function SubjectPanel({ sg }: { sg: SubjectGrades }) {
                   <span style={{ fontWeight: 700 }}>Promedio: {avg.toFixed(1)}</span>
                 </div>
                 <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>
-                  {passing ? '✓ Aprobado' : '✗ Reprobado'} · Pase: {sg.passingGrade.toFixed(1)}
+                  {totalWeight >= 100
+                    ? (passing ? '✓ Aprobado' : '✗ Reprobado')
+                    : (passing ? 'Aprobando' : 'En riesgo')} · Pase: {sg.passingGrade.toFixed(1)}
                 </span>
                 <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>
                   Pond. total: {totalWeight}%
@@ -236,6 +230,8 @@ function SubjectPanel({ sg }: { sg: SubjectGrades }) {
           </span>
         </div>
       )}
+
+      {sg.items.length > 0 && <GradeCalculator sg={sg} />}
 
       {/* Tabla de notas */}
       {sg.items.length > 0 ? (
@@ -349,9 +345,35 @@ export default function GradeTracker() {
   const untracked = courses.filter(
     c => !subjectGrades.find(sg => sg.subject === c.name)
   )
+  const semester = semesterAverage(subjectGrades)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+      {/* Resumen del semestre */}
+      {semester.average !== null && (
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap',
+          padding: '14px 16px', borderRadius: 'var(--radius-lg)',
+          background: 'var(--surface-2)', border: '1px solid var(--border)',
+        }}>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-faint)' }}>
+              Promedio del semestre
+            </div>
+            <div style={{
+              fontSize: 26, fontWeight: 800, fontVariantNumeric: 'tabular-nums',
+              color: semester.atRisk ? 'var(--amber)' : 'var(--accent)',
+            }}>
+              {semester.average.toFixed(2)}
+            </div>
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', gap: 14 }}>
+            <span><strong style={{ color: 'var(--accent)' }}>{semester.passing}</strong> aprobando</span>
+            <span><strong style={{ color: semester.atRisk ? 'var(--red)' : 'var(--text-faint)' }}>{semester.atRisk}</strong> en riesgo</span>
+          </div>
+        </div>
+      )}
 
       {/* Sin ramos */}
       {courses.length === 0 && (
