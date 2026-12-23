@@ -37,6 +37,10 @@ import { LogOut } from "lucide-react";
 
 // ─── Tipos ──────────────────────────────────────────────────────────
 interface SidebarProps {
+  /** Solo en móvil: el menú deslizable está abierto. */
+  open?: boolean;
+  /** Fuera de pantalla (móvil, menú cerrado): no debe recibir foco. */
+  hidden?: boolean;
   currentPage: Page;
   onNavigate: (page: Page) => void;
   onQuickAction: (action: string) => void;
@@ -579,6 +583,8 @@ function CreatorCard() {
 
 // ─── Sidebar Principal ───────────────────────────────────────────────
 export default function Sidebar({
+  open = false,
+  hidden = false,
   currentPage,
   onNavigate,
   onQuickAction,
@@ -602,6 +608,10 @@ export default function Sidebar({
 
   return (
     <aside
+      className="app-sidebar"
+      data-open={open}
+      inert={hidden}
+      aria-label="Navegación principal"
       style={{
         background: "var(--surface)",
         borderRight: "1px solid var(--border)",

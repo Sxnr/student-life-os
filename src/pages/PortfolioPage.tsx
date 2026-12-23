@@ -1724,6 +1724,7 @@ export default function PortfolioPage() {
 
       {/* ── Grid de contenido ── */}
       <div
+        className="stack-mobile"
         style={{
           display: "grid",
           gridTemplateColumns: "1fr 1.6fr",

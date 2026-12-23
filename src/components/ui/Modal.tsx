@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { X } from 'lucide-react'
 
 interface ModalProps {
@@ -9,6 +9,7 @@ interface ModalProps {
 }
 
 export default function Modal({ title, onClose, children, width = 460 }: ModalProps) {
+  const titleId = useId()
   // Cerrar con ESC
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -29,6 +30,9 @@ export default function Modal({ title, onClose, children, width = 460 }: ModalPr
     >
       <div
         onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         style={{
           background: 'var(--surface-2)',
           border: '1px solid var(--border-2)',
@@ -46,9 +50,10 @@ export default function Modal({ title, onClose, children, width = 460 }: ModalPr
           padding: '16px 20px',
           borderBottom: '1px solid var(--border)',
         }}>
-          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{title}</span>
+          <span id={titleId} style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{title}</span>
           <button
             onClick={onClose}
+            aria-label="Cerrar"
             style={{
               color: 'var(--text-faint)', background: 'none', border: 'none',
               cursor: 'pointer', padding: 4, borderRadius: 'var(--radius-sm)',

@@ -132,7 +132,7 @@ export default function OverviewPage() {
         </section>
 
         {/* ── WHEEL + TODO + REMINDERS ── */}
-        <section style={{
+        <section className="stack-mobile" style={{
           display: 'grid',
           gridTemplateColumns: '1fr 260px 260px',
           gap: 16, alignItems: 'start',
@@ -143,7 +143,7 @@ export default function OverviewPage() {
         </section>
 
         {/* ── TASK MANAGER + POMODORO ── */}
-        <section style={{
+        <section className="stack-mobile" style={{
           display: 'grid',
           gridTemplateColumns: '1fr 270px',
           gap: 16, alignItems: 'start',
@@ -163,7 +163,7 @@ export default function OverviewPage() {
         </div>
 
         {/* ── HORARIO + CALENDARIO ── */}
-        <section style={{
+        <section className="stack-mobile" style={{
           display: 'grid',
           gridTemplateColumns: '1fr 300px',
           gap: 16, alignItems: 'start',

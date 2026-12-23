@@ -161,6 +161,7 @@ export default function CalendarPage() {
         padding: '22px 24px 18px',
         borderBottom: '1px solid var(--border)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        flexWrap: 'wrap', gap: 12,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <CalendarDays size={18} style={{ color: 'var(--accent)' }} />
@@ -179,7 +180,7 @@ export default function CalendarPage() {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <button
           onClick={() => setExporting(true)}
           style={{
@@ -230,7 +231,7 @@ export default function CalendarPage() {
       <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
 
         {view === 'month' ? (
-          <div style={{
+          <div className="stack-mobile" style={{
             display: 'grid',
             gridTemplateColumns: '1fr 280px',
             gap: 16, alignItems: 'start',

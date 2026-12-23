@@ -134,7 +134,7 @@ export default function TasksPage() {
       </div>
 
       {/* ── Contenido principal ── */}
-      <div style={{
+      <div className="stack-mobile" style={{
         padding: '22px 24px',
         display: 'grid',
         gridTemplateColumns: '1fr 270px',

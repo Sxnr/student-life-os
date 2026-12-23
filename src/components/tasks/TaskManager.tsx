@@ -240,9 +240,9 @@ export default function TaskManager() {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {/* Filtros */}
-          <div style={{ display: 'flex', gap: 3 }}>
+          <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
             {FILTERS.map(f => (
               <button
                 key={f.key}
