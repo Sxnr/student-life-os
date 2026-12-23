@@ -32,8 +32,9 @@ src/
   types/index.ts       # Todos los tipos de dominio + el union `Page`
   store/useAppStore.ts # ÚNICO store global: estado, acciones, mappers fromDB/toDB, initFromDB
   hooks/
-    useAuth.ts         # Sesión Supabase (con timeout de 5 s de respaldo)
-    useSync.ts         # Al loguear: migra datos locales → Supabase (solo si el usuario no tiene tasks) y llama initFromDB
+    useAuth.ts         # Lee la sesión de lib/session.ts + signIn/signUp/signOut
+    useSync.ts         # Escucha onAuthEvent: al loguear migra datos locales → Supabase y llama initFromDB
+    useMediaQuery.ts   # Breakpoint móvil (820 px, igual que .app-shell en index.css)
     useTheme.ts        # Aplica tema/acento como variables CSS
     useHashRoute.ts    # Página ↔ URL (#/tareas); botón Atrás y título de la pestaña
     useDeadlineAlerts.ts # Notificaciones de entregas/eventos (1 vez por día e ítem)
@@ -45,9 +46,14 @@ src/
   lib/grades.ts        # Promedios y nota necesaria (escala 1-7)
   lib/srs.ts           # Repetición espaciada SM-2 para flashcards
   lib/ics.ts           # Exportación .ics y enlaces de Google Calendar
-  lib/notify.ts        # Notificaciones del navegador y sonido (Web Audio)
+  lib/notify.ts        # Notificaciones (vía service worker si existe), sonido y registro de public/sw.js
+  lib/session.ts       # ÚNICA suscripción a onAuthStateChange; no crees otra
+  lib/reminders.ts     # Recordatorios con fecha y hora reales (dueAt "YYYY-MM-DDTHH:mm")
+  lib/resources.ts     # normalizeUrl (rechaza javascript: y similares) y tipo de recurso por URL
   lib/ai.ts            # Llamada a la Edge Function de IA
   components/ui/SyncErrorToast.tsx  # Aviso cuando falla una sincronización
+public/sw.js           # Service worker mínimo (sin caché): instalar como app y notificar en móvil
+deploy/nginx.conf, Dockerfile, docker-compose.yml  # Producción (ver docs/DEPLOY.md)
 supabase/schema.sql    # Esquema COMPLETO (tablas + RLS + índices); fuente de verdad de la base
 supabase/functions/ai-flashcards/  # Edge Function (Deno) que llama a Groq con el secreto GROQ_API_KEY
 docs/SUPABASE_SETUP.md # Guía para configurar un proyecto Supabase desde cero
@@ -78,6 +84,9 @@ Usar la skill `nuevo-modulo` (`.claude/skills/nuevo-modulo/SKILL.md`): tipos →
 
 ## Convenciones
 
+- **Móvil**: bajo 820 px el sidebar es un menú deslizable. Las grillas de layout de página llevan `className="stack-mobile"` para pasar a una columna; las grillas internas (filas, calendario) no.
+- **URLs del usuario**: todo `href` con datos del usuario pasa por `normalizeUrl()` (`lib/resources.ts`).
+- **Rutas de archivos**: `vite.config.ts` usa `base: './'`. Referencia archivos de `public/` con rutas relativas (`icons/x.png`), nunca con `/` inicial desde el código.
 - **Estilos**: el proyecto usa casi solo `style={{…}}` inline con variables CSS de `src/index.css` (`--bg`, `--surface`, `--text`, `--text-muted`, `--text-faint`, `--accent`, `--accent-dim`, `--accent-glow`…). Seguir ese patrón y no meter colores hardcodeados, para que los temas (`data/themes.ts`, `useTheme`) sigan funcionando.
 - **Estado**: leer del store con selectores (`useAppStore(s => s.tasks)`), no con `useAppStore()` completo. Actualizaciones inmutables (spread/map/filter).
 - **IDs**: `nanoid()` se genera en el cliente y se usa también como PK en Supabase.
@@ -98,13 +107,9 @@ Usar la skill `nuevo-modulo` (`.claude/skills/nuevo-modulo/SKILL.md`): tipos →
 ## Deuda conocida (prioridad)
 
 1. No hay tipos generados del esquema (`supabase gen types typescript`); `DBRow` es un `Record<string, any>`.
-2. `useAuth` y `useSync` se suscriben cada uno a `onAuthStateChange`; unificar en un solo proveedor de sesión.
-3. "Guardar link" (acción rápida) guarda en el mini to-do en vez de en Recursos.
-4. Los recordatorios tienen fecha en texto libre ("Vie 17 Abr · 09:00"): no se pueden notificar ni exportar. Migrar a fecha + hora reales.
-5. Las notificaciones solo funcionan con la app abierta (no hay service worker / push).
-6. La app no es usable en móvil (sidebar fijo de 210 px).
-7. `PortfolioPage.tsx` (~1.7k líneas) pide ser dividido.
-8. `src/data/tasks.ts` y `src/data/courses.ts` no se importan en ningún lado.
+2. Las notificaciones necesitan la app abierta (o recién cerrada): no hay Web Push desde el servidor.
+3. `PortfolioPage.tsx` (~1.7k líneas) y `FlashcardsPage.tsx` (~1.4k) piden ser divididos.
+4. Los recordatorios antiguos con fecha en texto libre (`date`) se muestran tal cual, pero no se avisan ni se exportan.
 
 ## Skills del proyecto (`.claude/skills/`)
 

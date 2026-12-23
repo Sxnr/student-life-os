@@ -31,7 +31,10 @@ Un dashboard todo-en-uno para estudiantes universitarios: ramos, tareas, horario
 **Atajos y extras**
 - <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>⌘</kbd>+<kbd>K</kbd>: buscar tareas, ramos, mazos o recursos, ir a cualquier sección o crear algo.
 - Cada sección tiene su propia URL (`#/tareas`, `#/flashcards`…) y funciona el botón Atrás.
+- Recordatorios con fecha y hora: te avisan 10 minutos antes y se exportan al calendario.
 - Avisos del navegador para entregas de hoy y mañana y eventos del día (con la app abierta).
+- "Guardar link" lo manda a Recursos y detecta si es video, documento, herramienta…
+- Funciona en el celular (menú lateral deslizable) y se puede **instalar como app** desde el navegador.
 - Exportación a Google Calendar, Apple Calendar u Outlook (`.ics`): entregas, eventos y el horario semanal como clases recurrentes hasta fin de semestre.
 
 ## 💾 Datos
@@ -81,7 +84,10 @@ src/
 └── types/index.ts
 supabase/schema.sql      # Todas las tablas + RLS (proyecto nuevo)
 supabase/functions/      # Edge Function de IA (Groq)
-docs/SUPABASE_SETUP.md   # Guía de configuración
+deploy/nginx.conf        # Configuración de nginx para producción
+Dockerfile, docker-compose.yml
+docs/SUPABASE_SETUP.md   # Guía de configuración de Supabase
+docs/DEPLOY.md           # Publicar en tu propio servidor
 ```
 
 ## 🛠️ Stack
@@ -95,7 +101,14 @@ React 19 · TypeScript · Vite 8 (React Compiler) · Zustand · Supabase · Rech
 
 ## 🌐 Deploy
 
-App estática: `npm run build` y sube `dist/` a Vercel, Netlify o similar. Configura las variables de entorno en la plataforma y agrega la URL del deploy en Supabase → Authentication → URL Configuration (necesario para Google OAuth).
+Es una app estática que funciona en la raíz del dominio o en una subcarpeta, sin reglas de reescritura. En tu propio servidor:
+
+```bash
+cp .env.example .env   # URL y anon key de Supabase
+docker compose up -d --build   # http://<servidor>:8080
+```
+
+También puedes hacer `npm run build` y subir `dist/` a nginx, Apache, Caddy, Vercel o Netlify. Detalles, HTTPS y configuración de Supabase para tu dominio en [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ## 📝 Licencia
 

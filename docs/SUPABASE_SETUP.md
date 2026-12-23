@@ -30,7 +30,7 @@ Guía para conectar Student Life OS a un proyecto **nuevo** de Supabase (por eje
 ### URLs permitidas
 **Authentication → URL Configuration**:
 - **Site URL**: `http://localhost:5173` (cámbialo por tu dominio cuando hagas deploy).
-- **Redirect URLs**: agrega `http://localhost:5173` y, cuando la tengas, la URL de producción (ej. `https://student-life-os.vercel.app`).
+- **Redirect URLs**: agrega `http://localhost:5173` y, cuando la tengas, la URL de producción (ej. `https://student.tu-dominio.cl`).
 
 ### Google (opcional, pero la app tiene el botón)
 1. En <https://console.cloud.google.com> → **APIs & Services → Credentials**.
@@ -95,11 +95,12 @@ Los datos que ya tienes en este navegador se suben solos la primera vez que inic
 - Los datos de ejemplo (ramos y tareas demo) **no** se suben.
 - Si quieres asegurarte de tener lo último del proyecto viejo, antes de cambiar el `.env` abre la app una vez con el `.env` anterior e inicia sesión: eso descarga todo a este navegador.
 
-## 7. Deploy (Vercel, Netlify…)
+## 7. Publicar
 
-1. En la plataforma, agrega las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-2. Build command `npm run build`, output `dist`.
-3. Agrega la URL de producción en Supabase → **URL Configuration** (Site URL y Redirect URLs).
+- **Tu propio servidor** (Docker, nginx, Apache, Caddy): sigue [DEPLOY.md](DEPLOY.md).
+- **Vercel / Netlify**: agrega las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, build command `npm run build`, output `dist`.
+
+En ambos casos agrega la URL de producción en Supabase → **URL Configuration** (Site URL y Redirect URLs).
 
 ## Checklist final
 

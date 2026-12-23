@@ -1,0 +1,12 @@
+# Uso: crea .env con VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY y ejecuta
+#   docker compose up -d --build
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+    ports:
+      - "${PORT:-8080}:80"
+    restart: unless-stopped
