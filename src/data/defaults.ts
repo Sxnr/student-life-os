@@ -1,3 +1,4 @@
+import { localISODate } from '../lib/dates'
 import type {
   Course, Task, TodoItem, Reminder,
   CalendarEvent, TimetableSlot, GoalItem,
@@ -28,10 +29,11 @@ export const DEFAULT_TODOS: TodoItem[] = [
   { id: 'td3', text: 'Comprar cuaderno nuevo',            done: false },
 ]
 
+// Fechas relativas a hoy para que la demo siempre se vea vigente
 export const DEFAULT_REMINDERS: Reminder[] = [
-  { id: 'r1', title: 'Examen Algoritmos',   date: 'Vie 17 Abr · 09:00', urgency: 'urgent' },
-  { id: 'r2', title: 'Entrega Informe BD',  date: 'Dom 12 Abr · 23:59', urgency: 'soon'   },
-  { id: 'r3', title: 'Reunión grupo SE',    date: 'Mar 14 Abr · 16:00', urgency: 'normal' },
+  { id: 'r1', title: 'Examen Algoritmos',   date: '', urgency: 'urgent', dueAt: `${localISODate(4)}T09:00` },
+  { id: 'r2', title: 'Entrega Informe BD',  date: '', urgency: 'soon',   dueAt: `${localISODate(1)}T23:59` },
+  { id: 'r3', title: 'Reunión grupo SE',    date: '', urgency: 'normal', dueAt: `${localISODate(2)}T16:00` },
 ]
 
 export const DEFAULT_WHEEL_LABELS = [

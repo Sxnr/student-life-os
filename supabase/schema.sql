@@ -41,8 +41,11 @@ create table if not exists public.reminders (
   title text not null,
   date text not null default '',
   urgency text not null default 'normal',
+  due_at text,                      -- 'YYYY-MM-DDTHH:mm' (hora local)
   created_at timestamptz not null default now()
 );
+-- Proyectos creados antes de que existiera due_at
+alter table public.reminders add column if not exists due_at text;
 
 create table if not exists public.timetable_slots (
   id text primary key,

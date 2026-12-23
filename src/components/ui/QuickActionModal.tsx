@@ -3,7 +3,8 @@ import { useState } from 'react'
 import Modal from './Modal'
 import { Input, Select, Button } from './FormField'
 import { useAppStore } from '../../store/useAppStore'
-import type { TaskStatus, TaskPriority, ReminderUrgency } from '../../types'
+import type { TaskStatus, TaskPriority } from '../../types'
+import ReminderForm from '../overview/ReminderForm'
 import { toLocalISODate } from '../../lib/dates'
 import { guessResourceType, normalizeUrl, titleFromUrl } from '../../lib/resources'
 
@@ -93,42 +94,6 @@ function NewEventForm({ onClose }: { onClose: () => void }) {
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
         <Button variant="ghost" type="button" onClick={onClose}>Cancelar</Button>
         <Button variant="primary" type="submit">Crear evento</Button>
-      </div>
-    </form>
-  )
-}
-
-// ─── Nuevo Recordatorio ──────────────────────────────────────────────
-function NewReminderForm({ onClose }: { onClose: () => void }) {
-  const addReminder = useAppStore(s => s.addReminder)
-  const [form, setForm] = useState({
-    title: '', date: '', urgency: 'normal' as ReminderUrgency
-  })
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!form.title.trim() || !form.date.trim()) return
-    addReminder(form)
-    onClose()
-  }
-
-  return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Input label="Título" required placeholder="Ej: Entregar tarea" value={form.title}
-        onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
-      <Input label="Fecha / Hora" required placeholder="Ej: Mañana · 10:00" value={form.date}
-        onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-        hint="Escribe libremente: 'Vie 11 Abr · 14:00'" />
-      <Select label="Urgencia" value={form.urgency}
-        options={[
-          { value: 'urgent', label: '🔴 Urgente' },
-          { value: 'soon',   label: '🟡 Pronto'  },
-          { value: 'normal', label: '🟢 Normal'  },
-        ]}
-        onChange={e => setForm(f => ({ ...f, urgency: e.target.value as ReminderUrgency }))} />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
-        <Button variant="ghost" type="button" onClick={onClose}>Cancelar</Button>
-        <Button variant="primary" type="submit">Agregar</Button>
       </div>
     </form>
   )
@@ -231,7 +196,7 @@ const ACTION_CONFIG: Record<string, { title: string; component: React.FC<{ onClo
   'new-task':    { title: 'Nueva Tarea',         component: NewTaskForm       },
   'new-event':   { title: 'Nuevo Evento',        component: NewEventForm      },
   'new-note':    { title: 'Nueva Nota',          component: NewNoteForm       },
-  'new-reminder': { title: 'Nuevo Recordatorio', component: NewReminderForm   },
+  'new-reminder': { title: 'Nuevo Recordatorio', component: ReminderForm      },
   'start-focus': { title: 'Iniciar Focus',       component: StartFocusInfo    },
   'save-link':   { title: 'Guardar Link',        component: SaveLinkForm      },
 }

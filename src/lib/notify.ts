@@ -1,7 +1,12 @@
 // Notificaciones del navegador y sonido. Funcionan mientras la app está
 // abierta en alguna pestaña (no hay servidor de push).
-import type { CalendarEvent, Task } from "../types";
+import type { CalendarEvent, Reminder, Task } from "../types";
 import { localISODate } from "./dates";
+import { parseDueAt } from "./reminders";
+
+/** Cuánto antes de la hora se avisa un recordatorio, y hasta cuándo se sigue avisando si la app estaba cerrada. */
+const REMINDER_LEAD_MS = 10 * 60 * 1000;
+const REMINDER_GRACE_MS = 2 * 60 * 60 * 1000;
 
 export function notificationsSupported(): boolean {
   return typeof window !== "undefined" && "Notification" in window;
@@ -55,8 +60,8 @@ export interface Alert {
   body: string;
 }
 
-/** Qué avisar ahora: tareas que vencen hoy o mañana y eventos de hoy. */
-export function pendingAlerts(tasks: Task[], events: CalendarEvent[], now: Date): Alert[] {
+/** Qué avisar ahora: tareas que vencen hoy o mañana, eventos de hoy y recordatorios a punto de cumplirse. */
+export function pendingAlerts(tasks: Task[], events: CalendarEvent[], now: Date, reminders: Reminder[] = []): Alert[] {
   const today = localISODate(0, now);
   const tomorrow = localISODate(1, now);
   const alerts: Alert[] = [];
@@ -70,6 +75,15 @@ export function pendingAlerts(tasks: Task[], events: CalendarEvent[], now: Date)
   for (const e of events) {
     if (e.date === today)
       alerts.push({ key: `event:${e.id}:${today}`, title: "Hoy en tu calendario", body: e.description ? `${e.title} · ${e.description}` : e.title });
+  }
+  for (const r of reminders) {
+    const due = parseDueAt(r.dueAt);
+    if (!due) continue;
+    const diff = due.getTime() - now.getTime();
+    if (diff <= REMINDER_LEAD_MS && diff >= -REMINDER_GRACE_MS) {
+      const time = r.dueAt!.slice(11);
+      alerts.push({ key: `reminder:${r.id}:${r.dueAt}`, title: "Recordatorio", body: `${r.title} · ${time}` });
+    }
   }
   return alerts;
 }

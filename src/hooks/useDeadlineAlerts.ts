@@ -3,7 +3,8 @@ import { useAppStore } from "../store/useAppStore";
 import { notificationPermission, notify, pendingAlerts } from "../lib/notify";
 
 const SENT_KEY = "student-life-os:alerts-sent";
-const CHECK_EVERY_MS = 15 * 60 * 1000;
+// Cada minuto: los recordatorios tienen hora exacta.
+const CHECK_EVERY_MS = 60 * 1000;
 
 function loadSent(): Set<string> {
   try {
@@ -22,16 +23,17 @@ function saveSent(sent: Set<string>) {
   }
 }
 
-/** Avisa (una vez por día y por ítem) de entregas de hoy/mañana y eventos de hoy. */
+/** Avisa (una vez por ítem) de entregas de hoy/mañana, eventos de hoy y recordatorios. */
 export function useDeadlineAlerts() {
   const tasks = useAppStore((s) => s.tasks);
   const events = useAppStore((s) => s.events);
+  const reminders = useAppStore((s) => s.reminders);
 
   useEffect(() => {
     function check() {
       if (notificationPermission() !== "granted") return;
       const sent = loadSent();
-      const fresh = pendingAlerts(tasks, events, new Date()).filter((a) => !sent.has(a.key));
+      const fresh = pendingAlerts(tasks, events, new Date(), reminders).filter((a) => !sent.has(a.key));
       fresh.forEach((a) => {
         notify(a.title, a.body, a.key);
         sent.add(a.key);
@@ -41,5 +43,5 @@ export function useDeadlineAlerts() {
     check();
     const t = setInterval(check, CHECK_EVERY_MS);
     return () => clearInterval(t);
-  }, [tasks, events]);
+  }, [tasks, events, reminders]);
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Bell, Plus, X } from 'lucide-react'
 import Modal from '../ui/Modal'
-import { Input, Select, Button } from '../ui/FormField'
+import ReminderForm from './ReminderForm'
+import { formatReminderDate, isOverdue, sortReminders } from '../../lib/reminders'
 import { useAppStore } from '../../store/useAppStore'
 import type { ReminderUrgency } from '../../types'
 
@@ -20,61 +21,17 @@ const URGENCY_LABEL: Record<ReminderUrgency, string> = {
 
 // ─── Modal para agregar recordatorio ────────────────────────────────
 function AddReminderModal({ onClose }: { onClose: () => void }) {
-  const addReminder = useAppStore(s => s.addReminder)
-
-  const [form, setForm] = useState({
-    title:   '',
-    date:    '',
-    urgency: 'normal' as ReminderUrgency,
-  })
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!form.title.trim() || !form.date.trim()) return
-    addReminder(form)
-    onClose()
-  }
-
   return (
     <Modal title="Nuevo Recordatorio" onClose={onClose} width={400}>
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Input
-          label="Título"
-          required
-          placeholder="Ej: Examen Algoritmos"
-          value={form.title}
-          onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-        />
-        <Input
-          label="Fecha y hora"
-          required
-          placeholder="Ej: Mañana · 10:00 o 15 Abr · 14:00"
-          value={form.date}
-          onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-          hint="Escribe libremente, como 'Hoy · 23:59' o '15 Abr · 14:00'"
-        />
-        <Select
-          label="Urgencia"
-          value={form.urgency}
-          options={[
-            { value: 'urgent', label: '🔴 Urgente' },
-            { value: 'soon',   label: '🟡 Pronto'  },
-            { value: 'normal', label: '🟢 Normal'  },
-          ]}
-          onChange={e => setForm(f => ({ ...f, urgency: e.target.value as ReminderUrgency }))}
-        />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
-          <Button variant="ghost" type="button" onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" type="submit">Agregar</Button>
-        </div>
-      </form>
+      <ReminderForm onClose={onClose} />
     </Modal>
   )
 }
 
 // ─── Componente principal ────────────────────────────────────────────
 export default function Reminders() {
-  const reminders      = useAppStore(s => s.reminders)
+  const reminders      = sortReminders(useAppStore(s => s.reminders))
+  const now            = new Date()
   const deleteReminder = useAppStore(s => s.deleteReminder)
   const [showModal, setShowModal] = useState(false)
 
@@ -162,8 +119,8 @@ export default function Reminders() {
                 }}>
                   {r.title}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {r.date}
+                <div style={{ fontSize: 11, color: isOverdue(r, now) ? 'var(--red)' : 'var(--text-muted)', marginTop: 2 }}>
+                  {formatReminderDate(r, now)}{isOverdue(r, now) && ' · pasado'}
                 </div>
               </div>
 
@@ -182,6 +139,7 @@ export default function Reminders() {
               {/* Eliminar */}
               <button
                 onClick={() => deleteReminder(r.id)}
+                aria-label={`Eliminar recordatorio ${r.title}`}
                 style={{
                   color: 'var(--text-faint)', background: 'none',
                   border: 'none', cursor: 'pointer', padding: 2,

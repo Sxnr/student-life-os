@@ -11,10 +11,12 @@ export default function ExportCalendarModal({ onClose }: { onClose: () => void }
   const tasks = useAppStore((s) => s.tasks);
   const events = useAppStore((s) => s.events);
   const timetable = useAppStore((s) => s.timetable);
+  const reminders = useAppStore((s) => s.reminders);
 
   const [withTasks, setWithTasks] = useState(true);
   const [withEvents, setWithEvents] = useState(true);
   const [withClasses, setWithClasses] = useState(true);
+  const [withReminders, setWithReminders] = useState(true);
   // Fin de semestre por defecto: ~4 meses desde hoy
   const [semesterEnd, setSemesterEnd] = useState(() => localISODate(120));
 
@@ -23,13 +25,19 @@ export default function ExportCalendarModal({ onClose }: { onClose: () => void }
     (n, s) => n + (["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const).filter((d) => s[d]?.trim()).length,
     0,
   );
-  const nothing = !(withTasks && pendingTasks) && !(withEvents && events.length) && !(withClasses && classCount);
+  const datedReminders = reminders.filter((r) => r.dueAt).length;
+  const nothing =
+    !(withTasks && pendingTasks) &&
+    !(withEvents && events.length) &&
+    !(withClasses && classCount) &&
+    !(withReminders && datedReminders);
 
   function handleExport() {
     downloadCalendar(
       buildCalendar({
         tasks: withTasks ? tasks : [],
         events: withEvents ? events : [],
+        reminders: withReminders ? reminders : [],
         timetable: withClasses ? timetable : [],
         semesterEnd: withClasses ? semesterEnd : undefined,
       }),
@@ -49,6 +57,7 @@ export default function ExportCalendarModal({ onClose }: { onClose: () => void }
           <legend style={{ fontSize: 11, fontWeight: 700, color: "var(--text-faint)", marginBottom: 6 }}>Incluir</legend>
           <Check checked={withTasks} onChange={setWithTasks} label={`Entregas pendientes (${pendingTasks})`} />
           <Check checked={withEvents} onChange={setWithEvents} label={`Eventos del calendario (${events.length})`} />
+          <Check checked={withReminders} onChange={setWithReminders} label={`Recordatorios con hora (${datedReminders})`} />
           <Check checked={withClasses} onChange={setWithClasses} label={`Horario semanal (${classCount} clases por semana)`} />
           {withClasses && (
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-muted)", paddingLeft: 24 }}>

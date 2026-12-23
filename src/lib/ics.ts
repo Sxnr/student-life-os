@@ -1,5 +1,6 @@
 // Exportación a calendario (.ics, RFC 5545) y enlaces de Google Calendar.
-import type { CalendarEvent, Task, TimetableSlot } from "../types";
+import type { CalendarEvent, Reminder, Task, TimetableSlot } from "../types";
+import { parseDueAt } from "./reminders";
 import { localISODate } from "./dates";
 
 const DAY_INDEX = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as const;
@@ -53,13 +54,15 @@ function stamp(now: Date): string {
 export interface CalendarExport {
   tasks?: Task[];
   events?: CalendarEvent[];
+  /** Solo se exportan los que tienen fecha y hora reales (dueAt). */
+  reminders?: Reminder[];
   timetable?: TimetableSlot[];
   /** Hasta cuándo se repiten las clases ('YYYY-MM-DD'). */
   semesterEnd?: string;
   now?: Date;
 }
 
-export function buildCalendar({ tasks = [], events = [], timetable = [], semesterEnd, now = new Date() }: CalendarExport): string {
+export function buildCalendar({ tasks = [], events = [], reminders = [], timetable = [], semesterEnd, now = new Date() }: CalendarExport): string {
   const dtstamp = stamp(now);
   const lines: string[] = [
     "BEGIN:VCALENDAR",
@@ -90,6 +93,29 @@ export function buildCalendar({ tasks = [], events = [], timetable = [], semeste
   for (const e of events) {
     if (!e.date) continue;
     allDay(`event-${e.id}`, e.date, e.title, e.description);
+  }
+
+  for (const r of reminders) {
+    const due = parseDueAt(r.dueAt);
+    if (!due || !r.dueAt) continue;
+    const end = new Date(due.getTime() + 15 * 60 * 1000);
+    const endLocal = `${localISODate(0, end)}T${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`;
+    const fmt = (v: string) => `${compactDate(v.slice(0, 10))}T${compactTime(v.slice(11))}`;
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:reminder-${r.id}@student-life-os`,
+      `DTSTAMP:${dtstamp}`,
+      `DTSTART:${fmt(r.dueAt)}`,
+      `DTEND:${fmt(endLocal)}`,
+      `SUMMARY:${escapeText(`🔔 ${r.title}`)}`,
+      "CATEGORIES:Recordatorios",
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${escapeText(r.title)}`,
+      "TRIGGER:-PT10M",
+      "END:VALARM",
+      "END:VEVENT",
+    );
   }
 
   if (semesterEnd) {

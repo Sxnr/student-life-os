@@ -33,8 +33,11 @@ export type ReminderUrgency = 'urgent' | 'soon' | 'normal'
 export interface Reminder {
   id: string
   title: string
+  /** Texto libre heredado ("Vie 17 Abr · 09:00"); se muestra si no hay dueAt. */
   date: string
   urgency: ReminderUrgency
+  /** Fecha y hora local "YYYY-MM-DDTHH:mm". */
+  dueAt?: string
 }
 
 export interface CalendarEvent {

@@ -79,8 +79,9 @@ const fromDB = {
   reminder: (r: DBRow): Reminder => ({
     id: r.id,
     title: r.title,
-    date: r.date,
+    date: r.date ?? "",
     urgency: r.urgency,
+    dueAt: r.due_at ?? undefined,
   }),
   slot: (r: DBRow): TimetableSlot => ({
     id: r.id,
@@ -262,6 +263,7 @@ const fromDB = {
 
 // ─── Mappers Store → DB ──────────────────────────────────────────────────────
 const toDB = {
+  reminder: ({ dueAt, ...rest }: Partial<Reminder>) => ({ ...rest, due_at: dueAt ?? null }),
   course: (d: Partial<Course>) => {
     const r: DBRow = { ...d };
     if ("pendingTasks" in r) {
@@ -831,7 +833,7 @@ export const useAppStore = create<AppState>()(
         if (uid)
           syncDB(
             "reminders.insert",
-            supabase.from("reminders").insert({ ...data, id, user_id: uid }),
+            supabase.from("reminders").insert({ ...toDB.reminder({ ...data, id }), user_id: uid }),
           );
       },
       deleteReminder: (id) => {

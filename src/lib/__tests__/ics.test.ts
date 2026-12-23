@@ -64,3 +64,20 @@ describe("ics", () => {
     expect(url.searchParams.get("details")).toBe("Sala 3");
   });
 });
+
+describe("buildCalendar · recordatorios", () => {
+  it("exporta solo los que tienen hora, con alarma 10 min antes", () => {
+    const ics = buildCalendar({
+      reminders: [
+        { id: "r1", title: "Llamar al profe", date: "", urgency: "soon", dueAt: "2026-04-15T23:50" },
+        { id: "r2", title: "Texto libre", date: "Vie · 9:00", urgency: "normal" },
+      ],
+      now: new Date(Date.UTC(2026, 3, 1)),
+    });
+    expect(ics).toContain("UID:reminder-r1@student-life-os");
+    expect(ics).toContain("DTSTART:20260415T235000");
+    expect(ics).toContain("DTEND:20260416T000500"); // cruza la medianoche
+    expect(ics).toContain("TRIGGER:-PT10M");
+    expect(ics).not.toContain("reminder-r2");
+  });
+});

@@ -33,3 +33,19 @@ describe("pendingAlerts", () => {
     expect(res).toEqual([{ key: "event:e:2026-11-25", title: "Hoy en tu calendario", body: "Lab Redes" }]);
   });
 });
+
+describe("pendingAlerts · recordatorios", () => {
+  const now = new Date(2026, 3, 15, 10, 0);
+  const rem = (id: string, dueAt?: string) => ({ id, title: `R ${id}`, date: "", urgency: "normal" as const, dueAt });
+  it("avisa 10 minutos antes y hasta 2 horas después, una clave por fecha", () => {
+    const alerts = pendingAlerts([], [], now, [
+      rem("soon", "2026-04-15T10:05"),
+      rem("later", "2026-04-15T10:30"),
+      rem("missed", "2026-04-15T09:00"),
+      rem("old", "2026-04-15T07:00"),
+      rem("free"),
+    ]);
+    expect(alerts.map((a) => a.key)).toEqual(["reminder:soon:2026-04-15T10:05", "reminder:missed:2026-04-15T09:00"]);
+    expect(alerts[0].body).toBe("R soon · 10:05");
+  });
+});

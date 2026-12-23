@@ -62,7 +62,7 @@ async function migrateLocalToSupabase(uid: string) {
 
   if (store.reminders.length)
     ops.push(supabase.from('reminders').insert(
-      store.reminders.map(r => ({ ...r, user_id: uid }))
+      store.reminders.map(({ dueAt, ...r }) => ({ ...r, due_at: dueAt ?? null, user_id: uid }))
     ))
 
   if (store.timetable.length)

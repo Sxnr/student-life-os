@@ -19,6 +19,7 @@ import type { ClassToday, DueTask } from "../lib/today";
 import { cardsDueCount } from "../lib/srs";
 import { googleCalendarUrl } from "../lib/ics";
 import { notificationPermission, requestNotifications, notify } from "../lib/notify";
+import { formatReminderDate, isOverdue, sortReminders } from "../lib/reminders";
 
 const WHEN_LABEL: Record<DueTask["when"], { text: string; color: string }> = {
   overdue: { text: "Vencida", color: "var(--red)" },
@@ -71,9 +72,7 @@ export default function TodayPage({ onNavigate }: { onNavigate: (page: Page) => 
   const todayHabits = habitsForToday(habits, now);
   const cardsDue = cardsDueCount(decks, today);
   const pendingHabits = todayHabits.filter((h) => !h.done).length;
-  const urgentReminders = [...reminders].sort(
-    (a, b) => ["urgent", "soon", "normal"].indexOf(a.urgency) - ["urgent", "soon", "normal"].indexOf(b.urgency),
-  );
+  const urgentReminders = sortReminders(reminders);
 
   const summary = [
     classes.filter((c) => c.state !== "past").length && `${classes.filter((c) => c.state !== "past").length} clases por delante`,
@@ -200,7 +199,9 @@ export default function TodayPage({ onNavigate }: { onNavigate: (page: Page) => 
               <Row key={r.id}>
                 <span style={{ width: 6, height: 6, borderRadius: 3, background: URGENCY_COLOR[r.urgency], flexShrink: 0 }} aria-hidden />
                 <span style={{ flex: 1, fontSize: 13 }}>{r.title}</span>
-                <span style={{ fontSize: 11, color: "var(--text-faint)" }}>{r.date}</span>
+                <span style={{ fontSize: 11, color: isOverdue(r, now) ? "var(--red)" : "var(--text-faint)" }}>
+                  {formatReminderDate(r, now)}
+                </span>
               </Row>
             ))
           )}
