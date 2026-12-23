@@ -482,8 +482,8 @@ function Logo() {
 function CreatorCard() {
   const [imgFailed, setImgFailed] = useState(false);
   const initials = "FJ";
-  const photoUrl =
-    "https://cdn.discordapp.com/attachments/1485347593822408827/1492315977692741732/e23a88fc-7513-4573-87a1-794e5b2ba75b.jpg?ex=69dae30e&is=69d9918e&hm=f8200de24cf0b432af2a57f840fc24e678b427343bd9d40bbd8910ab329b0fe3&";
+  // Avatar público de GitHub (estable; los links de Discord expiran)
+  const photoUrl = "https://github.com/Sxnr.png?size=64";
 
   return (
     <div
