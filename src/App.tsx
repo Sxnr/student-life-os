@@ -12,6 +12,7 @@ import AuthPage from "./pages/AuthPage";
 import { useSync } from "./hooks/useSync";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useDeadlineAlerts } from "./hooks/useDeadlineAlerts";
+import { supabaseConfigured } from "./lib/supabase";
 
 // Las páginas se cargan bajo demanda (code splitting); Hoy y Overview van en el bundle inicial.
 const TasksPage = lazy(() => import("./pages/TasksPage"));
@@ -78,6 +79,8 @@ export default function App() {
     else setActiveAction(action);
   }
 
+  if (!supabaseConfigured) return <MissingConfig />;
+
   if (loading)
     return (
       <div
@@ -132,6 +135,22 @@ function PageFallback() {
   return (
     <div style={{ padding: 32, fontSize: 13, color: "var(--text-faint)" }}>
       Cargando…
+    </div>
+  );
+}
+
+/** Se muestra si el build se hizo sin las variables de Supabase. */
+function MissingConfig() {
+  return (
+    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "var(--bg)" }}>
+      <div style={{ maxWidth: 460, display: "flex", flexDirection: "column", gap: 12, color: "var(--text-muted)", fontSize: 13, lineHeight: 1.6 }}>
+        <h1 style={{ fontSize: 18, color: "var(--text)" }}>Falta configurar Supabase</h1>
+        <p>
+          Este build se generó sin <code>VITE_SUPABASE_URL</code> ni <code>VITE_SUPABASE_ANON_KEY</code>. Crea el archivo{" "}
+          <code>.env</code> (ver <code>.env.example</code>) y vuelve a ejecutar <code>npm run build</code>.
+        </p>
+        <p style={{ color: "var(--text-faint)" }}>Guía completa: docs/SUPABASE_SETUP.md</p>
+      </div>
     </div>
   );
 }

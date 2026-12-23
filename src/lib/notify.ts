@@ -24,11 +24,35 @@ export async function requestNotifications(): Promise<boolean> {
 
 export function notify(title: string, body: string, tag?: string): void {
   if (notificationPermission() !== "granted") return;
+  void showNotification(title, { body, tag, icon: new URL("icons/icon-192.png", document.baseURI).href });
+}
+
+async function showNotification(title: string, options: NotificationOptions): Promise<void> {
+  // En móviles solo se puede notificar desde el service worker
   try {
-    new Notification(title, { body, tag, icon: "/favicon.svg" });
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration) {
+      await registration.showNotification(title, options);
+      return;
+    }
   } catch {
-    // Algunos navegadores móviles solo permiten notificar desde un service worker
+    // Sin service worker: se intenta con la API directa
   }
+  try {
+    new Notification(title, options);
+  } catch {
+    // El navegador no permite notificar desde la página
+  }
+}
+
+/** Registra el service worker (solo en producción, para no interferir con Vite en desarrollo). */
+export function registerServiceWorker(): void {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch((e: unknown) => {
+      console.warn("[sw] no se pudo registrar:", e instanceof Error ? e.message : e);
+    });
+  });
 }
 
 /** Campanita corta generada con Web Audio (sin archivos de sonido). */
