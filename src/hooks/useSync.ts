@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { onAuthEvent } from '../lib/session'
 import { useAppStore } from '../store/useAppStore'
 import {
   DEFAULT_COURSES, DEFAULT_TASKS, DEFAULT_REMINDERS, DEFAULT_TIMETABLE,
@@ -232,31 +233,22 @@ export function useSync() {
   const setUserId  = useAppStore(s => s.setUserId)
   const initFromDB = useAppStore(s => s.initFromDB)
 
-  useEffect(() => {
-    // Carga inicial de sesión existente
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        setUserId(session.user.id)
-        initFromDB()
-      }
-    })
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        if (session?.user) {
-          setUserId(session.user.id)
-          // Intentar migrar en cualquier SIGNED_IN — la función decide si hay que hacerlo
-          if (event === 'SIGNED_IN') {
-            await migrateLocalToSupabase(session.user.id)
-            await migrateLocalOnlyModules(session.user.id)
-          }
-          initFromDB()
-        } else {
-          setUserId(null)
-        }
-      }
-    )
-
-    return () => subscription.unsubscribe()
-  }, [setUserId, initFromDB])
+  useEffect(() => onAuthEvent((event, session) => {
+    if (!session?.user) {
+      setUserId(null)
+      return
+    }
+    const uid = session.user.id
+    setUserId(uid)
+    if (event === 'SIGNED_IN') {
+      // Las funciones de migración deciden si hay algo que subir
+      void (async () => {
+        await migrateLocalToSupabase(uid)
+        await migrateLocalOnlyModules(uid)
+        await initFromDB()
+      })()
+    } else if (event === 'INITIAL_SESSION') {
+      void initFromDB()
+    }
+  }), [setUserId, initFromDB])
 }

@@ -1,58 +1,34 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { supabase } from "../lib/supabase";
-import type { User } from "@supabase/supabase-js";
+import { ensureSessionStarted, useSession } from "../lib/session";
 
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const user = useSession((s) => s.user);
+  const loading = useSession((s) => s.loading);
 
   useEffect(() => {
-    // Timeout de seguridad: si getSession tarda más de 5s, desbloquea la app
-    const timeout = setTimeout(() => setLoading(false), 5000);
-
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => {
-        setUser(session?.user ?? null);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoading(false);
-      })
-      .finally(() => {
-        clearTimeout(timeout);
-      });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => {
-      subscription.unsubscribe();
-      clearTimeout(timeout);
-    };
+    ensureSessionStarted();
   }, []);
 
   const signUp = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+    });
     return { error };
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error };
   };
 
   const signInWithGoogle = async () => {
     await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: {
-        redirectTo: window.location.origin,
-      },
+      // origin + pathname: funciona también si la app vive en una subcarpeta del servidor
+      options: { redirectTo: window.location.origin + window.location.pathname },
     });
   };
 
