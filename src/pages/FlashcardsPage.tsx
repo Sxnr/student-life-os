@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
+import { requestFlashcards } from "../lib/ai";
 import { useAppStore } from "../store/useAppStore";
 import type { FlashDeck, FlashCard } from "../types";
 
@@ -720,44 +721,15 @@ function GenerateModal({
   // ── Generar con IA (con retry automático) ─────────────────────────
   async function generateWithAI(attempt = 0) {
     if (!content.trim()) return;
-    const key = import.meta.env.VITE_GROQ_API_KEY;
-    if (!key) {
-      setError("⚠️ Falta VITE_GROQ_API_KEY en el .env — reinicia el servidor");
-      return;
-    }
     setLoading(true);
     setError(attempt > 0 ? `Reintentando… (intento ${attempt + 1}/3)` : "");
 
     try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model: "llama-3.3-70b-versatile",
-          messages: [
-            {
-              role: "system",
-              content: `Genera flashcards educativas. Responde SOLO con JSON sin markdown.
-IMPORTANTE: No uses comillas dentro del texto, usa solo caracteres simples.
-Formato exacto: [{"front":"pregunta","back":"respuesta"}]
-Entre 5 y 10 flashcards. Sin saltos de línea dentro de los valores.`,
-            },
-            {
-              role: "user",
-              content: `Genera flashcards:\n\n${content.slice(0, 2000)}`,
-            },
-          ],
-          temperature: 0.7,
-          max_tokens: 1200,
-        }),
-      });
+      const res = await requestFlashcards(content);
 
       // ── Rate limit → espera y reintenta ──────────────────────────
       if (res.status === 429) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         const msg: string = err.error?.message ?? "";
         const waitMatch = msg.match(/try again in ([\d.]+)s/i);
         const waitSecs = waitMatch ? Math.ceil(parseFloat(waitMatch[1])) + 1 : 15;
@@ -775,8 +747,12 @@ Entre 5 y 10 flashcards. Sin saltos de línea dentro de los valores.`,
       }
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error?.message ?? "Error en Groq");
+        const err = await res.json().catch(() => ({}));
+        throw new Error(
+          res.status === 404
+            ? "La función de IA no está desplegada en Supabase (ai-flashcards)"
+            : (err.error?.message ?? "Error en la IA"),
+        );
       }
 
       const data = await res.json();
