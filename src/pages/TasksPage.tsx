@@ -1,5 +1,4 @@
 // src/pages/TasksPage.tsx
-import { useState } from 'react'
 import { ClipboardList, TrendingUp, Clock, CheckCircle, AlertCircle } from 'lucide-react'
 import TaskManager   from '../components/tasks/TaskManager'
 import PomodoroTimer from '../components/overview/PomodoroTimer'

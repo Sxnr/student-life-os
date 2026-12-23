@@ -5,10 +5,9 @@ import {
   TrendingUp, Trash2, Clock, CheckCircle,
 } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
-import type { Course, Task } from '../types'
+import type { Course } from '../types'
 import CourseModal  from '../components/courses/CourseModal'
 import TaskModal    from '../components/tasks/TaskModal'
-import Badge  from '../components/Badge'
 import type { TaskStatus, TaskPriority } from '../types'
 
 // ─── Colores de ramo ──────────────────────────────────────────────────

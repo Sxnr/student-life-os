@@ -4,12 +4,12 @@
 
 **Tu sistema operativo universitario personal**
 
-Un dashboard todo-en-uno para estudiantes universitarios: gestiona ramos, tareas, horarios, finanzas, portafolio profesional y más — todo desde un solo lugar, con datos guardados localmente en tu navegador.
+Un dashboard todo-en-uno para estudiantes universitarios: ramos, tareas, horario, flashcards, roadmap, portafolio, hábitos, finanzas, diario y más — sincronizado en la nube con tu cuenta.
 
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react)](https://reactjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite)](https://vitejs.dev/)
-[![Zustand](https://img.shields.io/badge/Zustand-persist-FF6B35?style=flat-square)](https://zustand-demo.pmnd.rs/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite)](https://vitejs.dev/)
+[![Supabase](https://img.shields.io/badge/Supabase-auth%20%2B%20db-3ECF8E?style=flat-square&logo=supabase)](https://supabase.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
 </div>
@@ -18,115 +18,80 @@ Un dashboard todo-en-uno para estudiantes universitarios: gestiona ramos, tareas
 
 ## ✨ Funcionalidades
 
-| Módulo | Descripción |
+| Área | Módulos |
 |---|---|
-| 📚 **Ramos** | Registra tus cursos con horario, profesor y créditos |
-| ✅ **Tareas** | Gestiona deadlines con prioridad y estado |
-| 📅 **Horario** | Vista semanal de todas tus clases |
-| 💰 **Finanzas** | Controla ingresos, gastos y presupuesto mensual |
-| 💼 **Portfolio** | Perfil profesional con skills, proyectos y educación |
-| 🗺️ **Roadmap** | Planifica tus metas a corto y largo plazo |
-| 🤖 **Bio con IA** | Genera tu bio profesional usando GPT-4o mini |
+| 🏠 **Overview** | Pomodoro, mini to-do, recordatorios, rueda de la vida |
+| 📚 **Académico** | Ramos, tareas, calendario, horario, notas y tiempo de estudio, flashcards (con IA y PDF), recursos, grupos de estudio |
+| 🚀 **Carrera** | Roadmap de metas con hitos (IA opcional), portafolio profesional (bio con IA opcional) |
+| 🌱 **Vida personal** | Hábitos, entrenamientos, sueño, presupuesto, diario, gratitud |
 
-## 💾 Persistencia de datos
+Acciones rápidas desde el sidebar: nueva tarea, evento, nota, recordatorio, focus y guardar link.
 
-Todos los datos se guardan automáticamente en el `localStorage` de tu navegador usando **Zustand Persist**. No necesitas cuenta ni servidor — cada usuario tiene sus datos almacenados localmente. Si cierras la página y vuelves, todo sigue exactamente igual.
+## 💾 Datos
+
+- Inicias sesión con email o Google (Supabase Auth).
+- Cada cambio se guarda al instante en el navegador (`localStorage`) y se sincroniza con Supabase. Si la sincronización falla, aparece un aviso y el dato queda en local.
+- La primera vez que inicias sesión, lo que tenías en local se sube a tu cuenta (sin los datos de ejemplo).
 
 ## 🚀 Instalación
 
-### Requisitos
-
-- Node.js 18+
-- npm / pnpm / yarn
-
-### Pasos
+Requisitos: Node.js 20+ y un proyecto de [Supabase](https://supabase.com/).
 
 ```bash
-# 1. Clonar el repositorio
-git clone https://github.com/TU_USUARIO/student-life-os.git
+git clone https://github.com/Sxnr/student-life-os.git
 cd student-life-os
-
-# 2. Instalar dependencias
 npm install
-
-# 3. Iniciar servidor de desarrollo
-npm run dev
+cp .env.example .env   # completa con tus valores
+npm run dev            # http://localhost:5173
 ```
 
-Abre [http://localhost:5173](http://localhost:5173) en tu navegador.
+En Supabase → SQL Editor ejecuta [`supabase/rls.sql`](supabase/rls.sql) para que cada usuario solo vea sus datos.
 
-### Comandos disponibles
+> ⚠️ Todas las variables `VITE_*` terminan dentro del JavaScript público. Ahí solo deben ir la URL y la anon key de Supabase.
+
+### Comandos
 
 ```bash
-npm run dev       # Servidor de desarrollo
-npm run build     # Build de producción
-npm run preview   # Vista previa del build
-npm run lint      # Linter
+npm run dev        # Servidor de desarrollo
+npm run build      # Build de producción (dist/)
+npm run preview    # Previsualizar el build
+npm run typecheck  # TypeScript
+npm run lint       # ESLint
+npm test           # Tests (Vitest)
 ```
 
-## 🗂️ Estructura del proyecto
+## 🗂️ Estructura
 
 ```
-student-life-os/
-├── src/
-│   ├── components/
-│   │   ├── ui/             # Componentes base (Modal, FormField, Button…)
-│   │   └── layout/         # Sidebar, TopBar, Layout
-│   ├── pages/
-│   │   ├── CoursesPage.tsx
-│   │   ├── TasksPage.tsx
-│   │   ├── SchedulePage.tsx
-│   │   ├── FinancesPage.tsx
-│   │   ├── PortfolioPage.tsx
-│   │   └── RoadmapPage.tsx
-│   ├── store/
-│   │   └── useAppStore.ts  # Estado global (Zustand + persist)
-│   ├── types/
-│   │   └── index.ts        # Tipos TypeScript
-│   ├── App.tsx
-│   └── main.tsx
-├── public/
-├── index.html
-├── vite.config.ts
-├── tsconfig.json
-└── package.json
+src/
+├── App.tsx              # Navegación entre páginas (carga diferida)
+├── pages/               # Una página por módulo
+├── components/          # Componentes por dominio + ui/ (Modal, FormField, toasts…)
+├── store/useAppStore.ts # Estado global (Zustand + persist) y mappers ↔ Supabase
+├── hooks/               # useAuth, useSync (migración + carga), useTheme
+├── lib/                 # Cliente Supabase y helper de sincronización
+├── data/                # Datos de ejemplo y temas
+└── types/index.ts
+supabase/rls.sql         # Políticas de seguridad por usuario
 ```
 
-## 🛠️ Stack tecnológico
+## 🛠️ Stack
 
-- **Frontend:** React 18 + TypeScript
-- **Build tool:** Vite 5
-- **Estado global:** Zustand con middleware `persist`
-- **Iconos:** Lucide React
-- **IA (opcional):** OpenAI API (GPT-4o mini) para generación de bio
-- **Estilos:** CSS-in-JS con variables CSS personalizadas
+React 19 · TypeScript · Vite 8 (React Compiler) · Zustand · Supabase · Recharts · Lucide · pdf.js · Vitest
 
-## 🎨 Temas
+## 🤖 IA (opcional)
 
-La app incluye modo **claro** y **oscuro** con toggle en el sidebar. La preferencia del sistema se detecta automáticamente y también se persiste entre sesiones.
-
-## 🤖 Función de IA (opcional)
-
-El módulo de Portfolio incluye un botón **"Bio IA"** que genera una bio profesional usando GPT-4o mini de OpenAI. Para usarlo necesitas una API Key de OpenAI — **no se almacena en ningún lugar**, solo se usa para esa petición puntual.
+- **Flashcards**: genera tarjetas desde texto, links o PDF usando Groq.
+- **Roadmap / Portfolio**: generan hitos y bio con OpenAI usando una API key que ingresas tú en el momento (no se guarda).
 
 ## 🌐 Deploy
 
-El proyecto es 100% estático — puede hostearse en cualquier plataforma:
+App estática: `npm run build` y sube `dist/` a Vercel, Netlify o similar. Configura las variables de entorno en la plataforma y agrega la URL del deploy en Supabase → Authentication → URL Configuration (necesario para Google OAuth).
 
-```bash
-# Build de producción
-npm run build
-# La carpeta dist/ contiene todo lo necesario para el deploy
-```
+## 🤝 Desarrollo con Claude Code
 
-Plataformas recomendadas: **Vercel**, **Netlify**, **GitHub Pages**.
+Las instrucciones para agentes están en [`CLAUDE.md`](CLAUDE.md) y las skills del proyecto en `.claude/skills/`.
 
 ## 📝 Licencia
 
 MIT © [Francisco Carrera](https://github.com/Sxnr)
-
----
-
-<div align="center">
-  Hecho con ☕ por <a href="https://github.com/Sxnr">Francisco Carrera</a>
-</div>

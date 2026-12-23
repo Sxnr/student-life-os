@@ -22,21 +22,25 @@ addReadingEntry: (data) => {
   const uid = get().userId
   set((s) => ({ readingEntries: [...s.readingEntries, { ...data, id }] }))
   if (uid)
-    supabase
-      .from('reading_entries')
-      .insert({ ...toDB.reading(data), id, user_id: uid })
-      .then(({ error }) => { if (error) console.error('[sync] reading_entries.insert', error) })
+    syncDB(
+      "reading_entries.insert",
+      supabase.from("reading_entries").insert({ ...toDB.reading(data), id, user_id: uid }),
+    )
 },
 deleteReadingEntry: (id) => {
   set((s) => ({ readingEntries: s.readingEntries.filter((e) => e.id !== id) }))
   const uid = get().userId
   if (uid)
-    supabase.from('reading_entries').delete().eq('id', id).eq('user_id', uid)
-      .then(({ error }) => { if (error) console.error('[sync] reading_entries.delete', error) })
+    syncDB(
+      "reading_entries.delete",
+      supabase.from("reading_entries").delete().eq("id", id).eq("user_id", uid),
+    )
 },
 ```
 
-  Si ya existe el helper `syncDB`, úsalo en vez de repetir el `.then`.
+  Nunca dejes un `supabase.from(...)` sin `syncDB` (o `await`): las queries son perezosas y no se envían.
+  Agrega un caso al test `src/store/__tests__/useAppStore.sync.test.ts`.
+
 - En `initFromDB` agrega la query al `Promise.all` y la asignación en el `set` final, siguiendo el mismo patrón `rows?.length ? rows.map(fromDB.x) : get().x`.
 - Si el estado debe persistir en local, revisa la config de `persist` (al final del archivo).
 
@@ -44,7 +48,7 @@ deleteReadingEntry: (id) => {
 - En `migrateLocalToSupabase` agrega el bloque `if (store.readingEntries.length) ops.push(...)` con el mapeo a snake_case.
 
 ## 4. Base de datos (Supabase)
-Entrega al usuario el SQL para que lo ejecute (no tienes acceso a la base):
+Agrega la tabla a `supabase/rls.sql` y entrega al usuario el SQL para que lo ejecute (no tienes acceso a la base):
 
 ```sql
 create table public.reading_entries (
@@ -69,6 +73,6 @@ create policy "own rows" on public.reading_entries
 - `src/components/layout/SideBar.tsx`: agrega `{ icon, label, page }` en la sección que corresponda.
 
 ## 7. Verificación
-- `npx tsc -b` y `npm run lint`: sin errores nuevos en los archivos que tocaste.
+- `npm run typecheck`, `npm run lint` y `npm test` en verde.
 - `npm run build` pasa.
 - Prueba manual: crea, edita y borra un ítem; recarga; con sesión iniciada, revisa en la consola que no aparezcan `[sync] … error`.

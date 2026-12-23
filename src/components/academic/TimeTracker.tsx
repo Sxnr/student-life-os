@@ -45,17 +45,14 @@ export default function TimeTracker() {
   const addTimeEntry = useAppStore((s) => s.addTimeEntry);
   const deleteTimeEntry = useAppStore((s) => s.deleteTimeEntry);
 
-  const [subject, setSubject] = useState(courses[0]?.name ?? "");
+  const [pickedSubject, setSubject] = useState("");
+  // Si no se eligió ramo (o aún no cargan), usar el primero disponible
+  const subject = pickedSubject || (courses[0]?.name ?? "");
   const [note, setNote] = useState("");
   const [running, setRunning] = useState(false);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Subject fallback if courses change
-  useEffect(() => {
-    if (!subject && courses.length > 0) setSubject(courses[0].name);
-  }, [courses]);
 
   // Timer tick
   useEffect(() => {

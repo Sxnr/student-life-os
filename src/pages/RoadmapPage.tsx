@@ -166,8 +166,8 @@ Incrementa order desde 0. status siempre "todo". dueDate vacío "".`,
       const items = JSON.parse(text)
       if (!Array.isArray(items)) throw new Error('Respuesta inválida')
       setPreview(items)
-    } catch (e: any) {
-      setError(e.message ?? 'Error desconocido')
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Error desconocido')
     } finally {
       setLoading(false)
     }

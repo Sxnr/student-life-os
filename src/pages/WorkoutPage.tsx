@@ -50,7 +50,6 @@ function NewWorkoutModal({ onClose }: { onClose: () => void }) {
     onClose();
   }
 
-  const wt = WORKOUT_TYPES.find((t) => t.key === type)!;
 
   return (
     <Modal title="Registrar entreno" onClose={onClose} width={480}>

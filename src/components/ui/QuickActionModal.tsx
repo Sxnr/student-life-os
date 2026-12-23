@@ -211,6 +211,7 @@ const ACTION_CONFIG: Record<string, { title: string; component: React.FC<{ onClo
   'new-task':    { title: 'Nueva Tarea',         component: NewTaskForm       },
   'new-event':   { title: 'Nuevo Evento',        component: NewEventForm      },
   'new-note':    { title: 'Nueva Nota',          component: NewNoteForm       },
+  'new-reminder': { title: 'Nuevo Recordatorio', component: NewReminderForm   },
   'start-focus': { title: 'Iniciar Focus',       component: StartFocusInfo    },
   'save-link':   { title: 'Guardar Link',        component: SaveLinkForm      },
 }

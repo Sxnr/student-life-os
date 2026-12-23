@@ -1,5 +1,4 @@
 import { useState } from "react";
-import * as pdfjsLib from "pdfjs-dist";
 import {
   Plus,
   Trash2,
@@ -13,7 +12,15 @@ import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
 import type { FlashDeck, FlashCard } from "../types";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+// pdfjs pesa ~400 KB: se carga solo al importar un PDF.
+async function loadPdfjs() {
+  const [pdfjsLib, worker] = await Promise.all([
+    import("pdfjs-dist"),
+    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default;
+  return pdfjsLib;
+}
 
 const DECK_COLORS = [
   "#84cc16",
@@ -640,12 +647,13 @@ function GenerateModal({
       setLoading(true);
       try {
         const buffer = await file.arrayBuffer();
+        const pdfjsLib = await loadPdfjs();
         const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
         let text = "";
         for (let i = 1; i <= pdf.numPages; i++) {
           const page = await pdf.getPage(i);
           const pageContent = await page.getTextContent();
-          text += pageContent.items.map((item: any) => item.str).join(" ") + "\n";
+          text += pageContent.items.map((item) => ("str" in item ? item.str : "")).join(" ") + "\n";
         }
         setContent(text.trim());
       } catch {
@@ -682,8 +690,8 @@ function GenerateModal({
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
     const cards: { front: string; back: string }[] = [];
     for (let i = 0; i < lines.length; i++) {
-      const qMatch = lines[i].match(/^[Qq][:\-]\s*(.+)/);
-      const aMatch = lines[i + 1]?.match(/^[Aa][:\-]\s*(.+)/);
+      const qMatch = lines[i].match(/^[Qq][:-]\s*(.+)/);
+      const aMatch = lines[i + 1]?.match(/^[Aa][:-]\s*(.+)/);
       if (qMatch && aMatch) {
         cards.push({ front: qMatch[1].trim(), back: aMatch[1].trim() });
         i++;
@@ -778,6 +786,7 @@ Entre 5 y 10 flashcards. Sin saltos de línea dentro de los valores.`,
       if (!jsonMatch) throw new Error("No se encontró JSON en la respuesta");
 
       const clean = jsonMatch[0]
+        // eslint-disable-next-line no-control-regex -- limpia caracteres de control del JSON de la IA
         .replace(/[\u0000-\u001F\u007F]/g, (c: string) =>
           c === "\n" || c === "\r" || c === "\t" ? c : ""
         )
@@ -800,8 +809,8 @@ Entre 5 y 10 flashcards. Sin saltos de línea dentro de los valores.`,
       if (!Array.isArray(cards) || cards.length === 0)
         throw new Error("Respuesta inválida");
       setPreview(cards);
-    } catch (e: any) {
-      setError(e.message ?? "Error desconocido");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Error desconocido");
     } finally {
       setLoading(false);
     }

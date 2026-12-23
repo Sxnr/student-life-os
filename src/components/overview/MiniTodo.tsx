@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
-import { CheckSquare, Trash2, Plus, GripVertical } from 'lucide-react'
+import { useState, useRef } from 'react'
+import { CheckSquare, Trash2, Plus } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 
 export default function MiniTodo() {

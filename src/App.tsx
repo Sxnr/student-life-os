@@ -1,27 +1,30 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import AppLayout from "./components/layout/AppLayout";
 import OverviewPage from "./pages/OverviewPage";
-import TasksPage from "./pages/TasksPage";
-import CalendarPage from "./pages/CalendarPage";
 import QuickActionModal from "./components/ui/QuickActionModal";
+import SyncErrorToast from "./components/ui/SyncErrorToast";
 import type { Page } from "./types";
 import { useTheme } from "./hooks/useTheme";
-import CoursesPage from "./pages/CoursesPage";
-import AcademicPage from "./pages/AcademicPage";
-import FlashcardsPage from "./pages/FlashcardsPage";
-import RecursosPage from "./pages/RecursosPage";
-import StudyGroupsPage from "./pages/StudyGroupsPage";
-import RoadmapPage from "./pages/RoadmapPage";
-import PortfolioPage from "./pages/PortfolioPage";
 import { useAuth } from "./hooks/useAuth";
 import AuthPage from "./pages/AuthPage";
 import { useSync } from "./hooks/useSync";
-import HabitTrackerPage  from "./pages/HabitTrackerPage";
-import WorkoutPage       from "./pages/WorkoutPage";
-import SuenioPage        from "./pages/SuenioPage";
-import PresupuestoPage   from "./pages/PresupuestoPage";
-import DiarioPage        from "./pages/DiarioPage";
-import GratitudPage      from "./pages/GratitudPage";
+
+// Las páginas se cargan bajo demanda (code splitting); Overview va en el bundle inicial.
+const TasksPage = lazy(() => import("./pages/TasksPage"));
+const CalendarPage = lazy(() => import("./pages/CalendarPage"));
+const CoursesPage = lazy(() => import("./pages/CoursesPage"));
+const AcademicPage = lazy(() => import("./pages/AcademicPage"));
+const FlashcardsPage = lazy(() => import("./pages/FlashcardsPage"));
+const RecursosPage = lazy(() => import("./pages/RecursosPage"));
+const StudyGroupsPage = lazy(() => import("./pages/StudyGroupsPage"));
+const RoadmapPage = lazy(() => import("./pages/RoadmapPage"));
+const PortfolioPage = lazy(() => import("./pages/PortfolioPage"));
+const HabitTrackerPage = lazy(() => import("./pages/HabitTrackerPage"));
+const WorkoutPage = lazy(() => import("./pages/WorkoutPage"));
+const SuenioPage = lazy(() => import("./pages/SuenioPage"));
+const PresupuestoPage = lazy(() => import("./pages/PresupuestoPage"));
+const DiarioPage = lazy(() => import("./pages/DiarioPage"));
+const GratitudPage = lazy(() => import("./pages/GratitudPage"));
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<Page>("overview");
@@ -81,8 +84,10 @@ export default function App() {
         onNavigate={setCurrentPage}
         onQuickAction={handleQuickAction}
       >
-        {page[currentPage]}
+        <Suspense fallback={<PageFallback />}>{page[currentPage]}</Suspense>
       </AppLayout>
+
+      <SyncErrorToast />
 
       {activeAction && (
         <QuickActionModal
@@ -91,5 +96,14 @@ export default function App() {
         />
       )}
     </>
+  );
+}
+
+
+function PageFallback() {
+  return (
+    <div style={{ padding: 32, fontSize: 13, color: "var(--text-faint)" }}>
+      Cargando…
+    </div>
   );
 }

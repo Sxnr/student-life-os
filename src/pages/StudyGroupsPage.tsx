@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Plus, Trash2, Users, Clock, ChevronRight, Calendar, Edit2 } from 'lucide-react'
+import { Plus, Trash2, Users, Clock, ChevronRight, Calendar } from 'lucide-react'
 import Modal from '../components/ui/Modal'
 import { Input, Button } from '../components/ui/FormField'
 import { useAppStore } from '../store/useAppStore'
-import type { StudyGroup, StudySession } from '../types'
+import type { StudyGroup } from '../types'
 
 const GROUP_COLORS = ['#84cc16','#60a5fa','#a78bfa','#fbbf24','#f87171','#34d399']
 
@@ -112,8 +112,6 @@ function AddSessionModal({ group, onClose }: { group: StudyGroup; onClose: () =>
 
 // ── Vista detalle de grupo ────────────────────────────────────────
 function GroupDetail({ group, onBack }: { group: StudyGroup; onBack: () => void }) {
-  const deleteStudyGroup = useAppStore(s => s.deleteStudyGroup)
-  const updateStudyGroup = useAppStore(s => s.updateStudyGroup)
   const [showSession, setShowSession] = useState(false)
 
   const totalMinutes = group.sessions.reduce((a, b) => a + b.duration, 0)

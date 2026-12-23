@@ -19,7 +19,6 @@ import type {
   SkillCategory,
   ProjectStatus,
   PortfolioProject,
-  Education,
 } from "../types";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -721,8 +720,8 @@ function AIBioModal({ onClose }: { onClose: () => void }) {
       }
       const data = await res.json();
       setPreview(data.choices[0].message.content.trim());
-    } catch (e: any) {
-      setError(e.message ?? "Error desconocido");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Error desconocido");
     } finally {
       setLoading(false);
     }

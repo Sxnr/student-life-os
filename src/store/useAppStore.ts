@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { nanoid } from "nanoid";
 import { supabase } from "../lib/supabase";
+import { syncDB } from "../lib/sync";
 import type {
   Course,
   Task,
@@ -47,9 +48,15 @@ import {
 } from "../data/defaults";
 import type { AccentColor, BaseTheme } from "../types";
 
+// Fila cruda de Supabase. No hay tipos generados del esquema todavía
+// (`supabase gen types typescript`), así que los mappers fromDB/toDB son
+// el único lugar donde se acepta una forma suelta.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DBRow = Record<string, any>;
+
 // ─── Mappers DB → Store ──────────────────────────────────────────────────────
 const fromDB = {
-  course: (r: any): Course => ({
+  course: (r: DBRow): Course => ({
     id: r.id,
     name: r.name,
     code: r.code,
@@ -58,7 +65,7 @@ const fromDB = {
     thumb: r.thumb,
     pendingTasks: r.pending_tasks,
   }),
-  task: (r: any): Task => ({
+  task: (r: DBRow): Task => ({
     id: r.id,
     name: r.name,
     subject: r.subject,
@@ -66,13 +73,13 @@ const fromDB = {
     status: r.status,
     priority: r.priority,
   }),
-  reminder: (r: any): Reminder => ({
+  reminder: (r: DBRow): Reminder => ({
     id: r.id,
     title: r.title,
     date: r.date,
     urgency: r.urgency,
   }),
-  slot: (r: any): TimetableSlot => ({
+  slot: (r: DBRow): TimetableSlot => ({
     id: r.id,
     start: r.start,
     end: r.end,
@@ -83,27 +90,27 @@ const fromDB = {
     Fri: r.fri,
     Sat: r.sat,
   }),
-  deck: (r: any, cards: any[]): FlashDeck => ({
+  deck: (r: DBRow, cards: DBRow[]): FlashDeck => ({
     id: r.id,
     name: r.name,
     subject: r.subject,
     color: r.color,
     cards: cards.filter((c) => c.deck_id === r.id).map(fromDB.card),
   }),
-  card: (r: any): FlashCard => ({
+  card: (r: DBRow): FlashCard => ({
     id: r.id,
     front: r.front,
     back: r.back,
     known: r.known,
   }),
-  goal: (r: any, ms: any[]): RoadmapGoal => ({
+  goal: (r: DBRow, ms: DBRow[]): RoadmapGoal => ({
     id: r.id,
     title: r.title,
     category: r.category ?? "academic",
     color: r.color,
     milestones: ms.filter((m) => m.goal_id === r.id).map(fromDB.milestone),
   }),
-  milestone: (r: any): Milestone => ({
+  milestone: (r: DBRow): Milestone => ({
     id: r.id,
     title: r.title,
     description: r.description ?? "",
@@ -112,7 +119,7 @@ const fromDB = {
     dueDate: r.due_date ?? "",
     order: r.order ?? 0,
   }),
-  profile: (r: any): PortfolioProfile => ({
+  profile: (r: DBRow): PortfolioProfile => ({
     name: r.name,
     title: r.title,
     bio: r.bio,
@@ -122,13 +129,13 @@ const fromDB = {
     linkedin: r.linkedin,
     photoUrl: r.photo_url,
   }),
-  skill: (r: any): Skill => ({
+  skill: (r: DBRow): Skill => ({
     id: r.id,
     name: r.name,
     level: r.level,
     category: r.category,
   }),
-  project: (r: any): PortfolioProject => ({
+  project: (r: DBRow): PortfolioProject => ({
     id: r.id,
     name: r.name,
     description: r.description,
@@ -139,7 +146,7 @@ const fromDB = {
     status: r.status,
     year: r.year,
   }),
-  edu: (r: any): Education => ({
+  edu: (r: DBRow): Education => ({
     id: r.id,
     institution: r.institution,
     degree: r.degree,
@@ -148,7 +155,7 @@ const fromDB = {
     endYear: r.end_year,
     current: r.current,
   }),
-  group: (r: any): StudyGroup => ({
+  group: (r: DBRow): StudyGroup => ({
     id: r.id,
     name: r.name,
     subject: r.subject,
@@ -158,7 +165,7 @@ const fromDB = {
     color: r.color,
     sessions: [],
   }),
-  habit: (r: any): Habit => ({
+  habit: (r: DBRow): Habit => ({
     id: r.id,
     name: r.name,
     icon: r.icon,
@@ -166,7 +173,7 @@ const fromDB = {
     frequency: r.frequency,
     completedDates: r.completed_dates ?? [],
   }),
-  workout: (r: any): WorkoutSession => ({
+  workout: (r: DBRow): WorkoutSession => ({
     id: r.id,
     date: r.date,
     type: r.type,
@@ -174,7 +181,7 @@ const fromDB = {
     exercises: r.exercises ?? [],
     notes: r.notes ?? "",
   }),
-  sleep: (r: any): SleepEntry => ({
+  sleep: (r: DBRow): SleepEntry => ({
     id: r.id,
     date: r.date,
     bedtime: r.bedtime,
@@ -182,7 +189,7 @@ const fromDB = {
     quality: r.quality,
     notes: r.notes ?? "",
   }),
-  transaction: (r: any): Transaction => ({
+  transaction: (r: DBRow): Transaction => ({
     id: r.id,
     date: r.date,
     type: r.type,
@@ -190,7 +197,7 @@ const fromDB = {
     amount: r.amount,
     description: r.description ?? "",
   }),
-  diary: (r: any): DiaryEntry => ({
+  diary: (r: DBRow): DiaryEntry => ({
     id: r.id,
     date: r.date,
     title: r.title,
@@ -198,7 +205,7 @@ const fromDB = {
     mood: r.mood,
     tags: r.tags ?? [],
   }),
-  gratitude: (r: any): GratitudeEntry => ({
+  gratitude: (r: DBRow): GratitudeEntry => ({
     id: r.id,
     date: r.date,
     items: r.items ?? [],
@@ -209,7 +216,7 @@ const fromDB = {
 // ─── Mappers Store → DB ──────────────────────────────────────────────────────
 const toDB = {
   course: (d: Partial<Course>) => {
-    const r: any = { ...d };
+    const r: DBRow = { ...d };
     if ("pendingTasks" in r) {
       r.pending_tasks = r.pendingTasks;
       delete r.pendingTasks;
@@ -217,7 +224,7 @@ const toDB = {
     return r;
   },
   project: (d: Partial<PortfolioProject>) => {
-    const r: any = { ...d };
+    const r: DBRow = { ...d };
     if ("techStack" in r) {
       r.tech_stack = r.techStack;
       delete r.techStack;
@@ -233,7 +240,7 @@ const toDB = {
     return r;
   },
   edu: (d: Partial<Education>) => {
-    const r: any = { ...d };
+    const r: DBRow = { ...d };
     if ("startYear" in r) {
       r.start_year = r.startYear;
       delete r.startYear;
@@ -245,7 +252,7 @@ const toDB = {
     return r;
   },
   group: (d: Partial<StudyGroup>) => {
-    const r: any = { ...d };
+    const r: DBRow = { ...d };
     if ("nextSession" in r) {
       r.next_session = r.nextSession;
       delete r.nextSession;
@@ -254,10 +261,18 @@ const toDB = {
     return r;
   },
   profile: (d: Partial<PortfolioProfile>) => {
-    const r: any = { ...d };
+    const r: DBRow = { ...d };
     if ("photoUrl" in r) {
       r.photo_url = r.photoUrl;
       delete r.photoUrl;
+    }
+    return r;
+  },
+  milestone: (d: Partial<Milestone>) => {
+    const r: DBRow = { ...d };
+    if ("dueDate" in r) {
+      r.due_date = r.dueDate;
+      delete r.dueDate;
     }
     return r;
   },
@@ -514,7 +529,13 @@ export const useAppStore = create<AppState>()(
             : get().portfolioProjects,
           education: edu?.length ? edu.map(fromDB.edu) : get().education,
           studyGroups: groups?.length
-            ? groups.map(fromDB.group)
+            ? groups.map((g) => ({
+                ...fromDB.group(g),
+                // Las sesiones solo viven en local: no perderlas al sincronizar
+                sessions:
+                  get().studyGroups.find((lg) => lg.id === g.id)?.sessions ??
+                  [],
+              }))
             : get().studyGroups,
           habits: habits?.length ? habits.map(fromDB.habit) : get().habits,
           workouts: workouts?.length
@@ -542,21 +563,36 @@ export const useAppStore = create<AppState>()(
         const uid = get().userId;
         set((s) => ({ courses: [...s.courses, { ...data, id }] }));
         if (uid)
-          supabase
-            .from("courses")
-            .insert({ ...toDB.course({ ...data, id }), user_id: uid });
+          syncDB(
+            "courses.insert",
+            supabase
+              .from("courses")
+              .insert({ ...toDB.course({ ...data, id }), user_id: uid }),
+          );
       },
       updateCourse: (id, data) => {
         set((s) => ({
           courses: s.courses.map((c) => (c.id === id ? { ...c, ...data } : c)),
         }));
-        if (get().userId)
-          supabase.from("courses").update(toDB.course(data)).eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "courses.update",
+            supabase
+              .from("courses")
+              .update(toDB.course(data))
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       deleteCourse: (id) => {
         set((s) => ({ courses: s.courses.filter((c) => c.id !== id) }));
-        if (get().userId)
-          supabase.from("courses").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "courses.delete",
+            supabase.from("courses").delete().eq("id", id).eq("user_id", uid),
+          );
       },
 
       // ── Tasks ────────────────────────────────────────────────────────────────
@@ -565,25 +601,46 @@ export const useAppStore = create<AppState>()(
         const id = nanoid();
         const uid = get().userId;
         set((s) => ({ tasks: [...s.tasks, { ...data, id }] }));
-        if (uid) supabase.from("tasks").insert({ ...data, id, user_id: uid });
+        if (uid)
+          syncDB(
+            "tasks.insert",
+            supabase.from("tasks").insert({ ...data, id, user_id: uid }),
+          );
       },
       updateTask: (id, data) => {
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...data } : t)),
         }));
-        if (get().userId) supabase.from("tasks").update(data).eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "tasks.update",
+            supabase.from("tasks").update(data).eq("id", id).eq("user_id", uid),
+          );
       },
       deleteTask: (id) => {
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
-        if (get().userId)
-          supabase.from("tasks").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "tasks.delete",
+            supabase.from("tasks").delete().eq("id", id).eq("user_id", uid),
+          );
       },
       setTaskStatus: (id, status) => {
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, status } : t)),
         }));
-        if (get().userId)
-          supabase.from("tasks").update({ status }).eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "tasks.update",
+            supabase
+              .from("tasks")
+              .update({ status })
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       // ── Todos (local) ────────────────────────────────────────────────────────
@@ -608,12 +665,19 @@ export const useAppStore = create<AppState>()(
         const uid = get().userId;
         set((s) => ({ reminders: [...s.reminders, { ...data, id }] }));
         if (uid)
-          supabase.from("reminders").insert({ ...data, id, user_id: uid });
+          syncDB(
+            "reminders.insert",
+            supabase.from("reminders").insert({ ...data, id, user_id: uid }),
+          );
       },
       deleteReminder: (id) => {
         set((s) => ({ reminders: s.reminders.filter((r) => r.id !== id) }));
-        if (get().userId)
-          supabase.from("reminders").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "reminders.delete",
+            supabase.from("reminders").delete().eq("id", id).eq("user_id", uid),
+          );
       },
 
       // ── Wheel (local) ────────────────────────────────────────────────────────
@@ -654,11 +718,16 @@ export const useAppStore = create<AppState>()(
             r.id === id ? { ...r, [day]: value } : r,
           ),
         }));
-        if (get().userId)
-          supabase
-            .from("timetable_slots")
-            .update(toDB.slot({ [day]: value }))
-            .eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "timetable_slots.update",
+            supabase
+              .from("timetable_slots")
+              .update(toDB.slot({ [day]: value }))
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       updateSlotTimes: (id, start, end) => {
         set((s) => ({
@@ -666,8 +735,16 @@ export const useAppStore = create<AppState>()(
             .map((r) => (r.id === id ? { ...r, start, end } : r))
             .sort((a, b) => a.start.localeCompare(b.start)),
         }));
-        if (get().userId)
-          supabase.from("timetable_slots").update({ start, end }).eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "timetable_slots.update",
+            supabase
+              .from("timetable_slots")
+              .update({ start, end })
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       addTimetableSlot: (slot) => {
         const id = nanoid();
@@ -678,14 +755,25 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         if (uid)
-          supabase
-            .from("timetable_slots")
-            .insert({ ...toDB.slot(slot), id, user_id: uid });
+          syncDB(
+            "timetable_slots.insert",
+            supabase
+              .from("timetable_slots")
+              .insert({ ...toDB.slot(slot), id, user_id: uid }),
+          );
       },
       deleteTimetableSlot: (id) => {
         set((s) => ({ timetable: s.timetable.filter((r) => r.id !== id) }));
-        if (get().userId)
-          supabase.from("timetable_slots").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "timetable_slots.delete",
+            supabase
+              .from("timetable_slots")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       // ── Time Tracker (local) ─────────────────────────────────────────────────
@@ -775,12 +863,23 @@ export const useAppStore = create<AppState>()(
           flashDecks: [...s.flashDecks, { ...deck, id, cards: [] }],
         }));
         if (uid)
-          supabase.from("flash_decks").insert({ ...deck, id, user_id: uid });
+          syncDB(
+            "flash_decks.insert",
+            supabase.from("flash_decks").insert({ ...deck, id, user_id: uid }),
+          );
       },
       deleteFlashDeck: (id) => {
         set((s) => ({ flashDecks: s.flashDecks.filter((d) => d.id !== id) }));
-        if (get().userId)
-          supabase.from("flash_decks").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "flash_decks.delete",
+            supabase
+              .from("flash_decks")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       addFlashCard: (deckId, card) => {
         const id = nanoid();
@@ -793,13 +892,16 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         if (uid)
-          supabase.from("flash_cards").insert({
-            ...card,
-            id,
-            deck_id: deckId,
-            user_id: uid,
-            known: false,
-          });
+          syncDB(
+            "flash_cards.insert",
+            supabase.from("flash_cards").insert({
+              ...card,
+              id,
+              deck_id: deckId,
+              user_id: uid,
+              known: false,
+            }),
+          );
       },
       deleteFlashCard: (deckId, cardId) => {
         set((s) => ({
@@ -809,8 +911,16 @@ export const useAppStore = create<AppState>()(
               : d,
           ),
         }));
-        if (get().userId)
-          supabase.from("flash_cards").delete().eq("id", cardId);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "flash_cards.delete",
+            supabase
+              .from("flash_cards")
+              .delete()
+              .eq("id", cardId)
+              .eq("user_id", uid),
+          );
       },
       editFlashCard: (deckId, cardId, data) => {
         set((s) => ({
@@ -825,11 +935,16 @@ export const useAppStore = create<AppState>()(
                 },
           ),
         }));
-        if (get().userId)
-          supabase
-            .from("flash_cards")
-            .update({ front: data.front, back: data.back })
-            .eq("id", cardId);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "flash_cards.update",
+            supabase
+              .from("flash_cards")
+              .update({ front: data.front, back: data.back })
+              .eq("id", cardId)
+              .eq("user_id", uid),
+          );
       },
       toggleKnown: (deckId, cardId) => {
         const card = get()
@@ -847,11 +962,16 @@ export const useAppStore = create<AppState>()(
               : d,
           ),
         }));
-        if (get().userId && card)
-          supabase
-            .from("flash_cards")
-            .update({ known: !card.known })
-            .eq("id", cardId);
+        const uid = get().userId;
+        if (uid && card)
+          syncDB(
+            "flash_cards.update",
+            supabase
+              .from("flash_cards")
+              .update({ known: !card.known })
+              .eq("id", cardId)
+              .eq("user_id", uid),
+          );
       },
       resetDeck: (deckId) => {
         set((s) => ({
@@ -861,11 +981,16 @@ export const useAppStore = create<AppState>()(
               : d,
           ),
         }));
-        if (get().userId)
-          supabase
-            .from("flash_cards")
-            .update({ known: false })
-            .eq("deck_id", deckId);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "flash_cards.update",
+            supabase
+              .from("flash_cards")
+              .update({ known: false })
+              .eq("deck_id", deckId)
+              .eq("user_id", uid),
+          );
       },
       setCardKnown: (deckId, cardId, known) => {
         set((s) => ({
@@ -880,8 +1005,16 @@ export const useAppStore = create<AppState>()(
               : d,
           ),
         }));
-        if (get().userId)
-          supabase.from("flash_cards").update({ known }).eq("id", cardId);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "flash_cards.update",
+            supabase
+              .from("flash_cards")
+              .update({ known })
+              .eq("id", cardId)
+              .eq("user_id", uid),
+          );
       },
 
       // ── Resources (local) ────────────────────────────────────────────────────
@@ -921,14 +1054,25 @@ export const useAppStore = create<AppState>()(
           studyGroups: [...s.studyGroups, { ...g, id, sessions: [] }],
         }));
         if (uid)
-          supabase
-            .from("study_groups")
-            .insert({ ...toDB.group({ ...g, id }), user_id: uid });
+          syncDB(
+            "study_groups.insert",
+            supabase
+              .from("study_groups")
+              .insert({ ...toDB.group({ ...g, id }), user_id: uid }),
+          );
       },
       deleteStudyGroup: (id) => {
         set((s) => ({ studyGroups: s.studyGroups.filter((g) => g.id !== id) }));
-        if (get().userId)
-          supabase.from("study_groups").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "study_groups.delete",
+            supabase
+              .from("study_groups")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       addStudySession: (groupId, s_) =>
         set((s) => ({
@@ -944,8 +1088,16 @@ export const useAppStore = create<AppState>()(
             g.id === id ? { ...g, ...data } : g,
           ),
         }));
-        if (get().userId)
-          supabase.from("study_groups").update(toDB.group(data)).eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "study_groups.update",
+            supabase
+              .from("study_groups")
+              .update(toDB.group(data))
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       // ── Roadmap ───────────────────────────────────────────────────────────────
@@ -957,20 +1109,31 @@ export const useAppStore = create<AppState>()(
           roadmapGoals: [...s.roadmapGoals, { ...g, id, milestones: [] }],
         }));
         if (uid)
-          supabase.from("roadmap_goals").insert({
-            id,
-            user_id: uid,
-            title: g.title,
-            category: g.category ?? "academic",
-            color: g.color,
-          });
+          syncDB(
+            "roadmap_goals.insert",
+            supabase.from("roadmap_goals").insert({
+              id,
+              user_id: uid,
+              title: g.title,
+              category: g.category ?? "academic",
+              color: g.color,
+            }),
+          );
       },
       deleteRoadmapGoal: (id) => {
         set((s) => ({
           roadmapGoals: s.roadmapGoals.filter((g) => g.id !== id),
         }));
-        if (get().userId)
-          supabase.from("roadmap_goals").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "roadmap_goals.delete",
+            supabase
+              .from("roadmap_goals")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       addMilestone: (goalId, m) => {
         const id = nanoid();
@@ -983,17 +1146,20 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         if (uid)
-          supabase.from("milestones").insert({
-            id,
-            goal_id: goalId,
-            user_id: uid,
-            title: m.title,
-            description: m.description ?? "",
-            category: m.category ?? "academic",
-            status: m.status ?? "todo",
-            due_date: m.dueDate ?? "",
-            order: m.order ?? 0,
-          });
+          syncDB(
+            "milestones.insert",
+            supabase.from("milestones").insert({
+              id,
+              goal_id: goalId,
+              user_id: uid,
+              title: m.title,
+              description: m.description ?? "",
+              category: m.category ?? "academic",
+              status: m.status ?? "todo",
+              due_date: m.dueDate ?? "",
+              order: m.order ?? 0,
+            }),
+          );
       },
       updateMilestone: (goalId, milestoneId, data) => {
         set((s) => ({
@@ -1008,8 +1174,16 @@ export const useAppStore = create<AppState>()(
               : g,
           ),
         }));
-        if (get().userId)
-          supabase.from("milestones").update(data).eq("id", milestoneId);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "milestones.update",
+            supabase
+              .from("milestones")
+              .update(toDB.milestone(data))
+              .eq("id", milestoneId)
+              .eq("user_id", uid),
+          );
       },
       deleteMilestone: (goalId, milestoneId) => {
         set((s) => ({
@@ -1022,8 +1196,16 @@ export const useAppStore = create<AppState>()(
               : g,
           ),
         }));
-        if (get().userId)
-          supabase.from("milestones").delete().eq("id", milestoneId);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "milestones.delete",
+            supabase
+              .from("milestones")
+              .delete()
+              .eq("id", milestoneId)
+              .eq("user_id", uid),
+          );
       },
 
       // ── Portfolio ─────────────────────────────────────────────────────────────
@@ -1041,12 +1223,15 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ portfolio: { ...s.portfolio, ...data } }));
         const uid = get().userId;
         if (uid)
-          supabase
-            .from("portfolio_profile")
-            .upsert(
-              { ...toDB.profile(data), user_id: uid },
-              { onConflict: "user_id" },
-            );
+          syncDB(
+            "portfolio_profile.upsert",
+            supabase
+              .from("portfolio_profile")
+              .upsert(
+                { ...toDB.profile(data), user_id: uid },
+                { onConflict: "user_id" },
+              ),
+          );
       },
 
       skills: [],
@@ -1054,12 +1239,20 @@ export const useAppStore = create<AppState>()(
         const id = nanoid();
         const uid = get().userId;
         set((s) => ({ skills: [...s.skills, { ...s_, id }] }));
-        if (uid) supabase.from("skills").insert({ ...s_, id, user_id: uid });
+        if (uid)
+          syncDB(
+            "skills.insert",
+            supabase.from("skills").insert({ ...s_, id, user_id: uid }),
+          );
       },
       deleteSkill: (id) => {
         set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) }));
-        if (get().userId)
-          supabase.from("skills").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "skills.delete",
+            supabase.from("skills").delete().eq("id", id).eq("user_id", uid),
+          );
       },
       updateSkill: (id, data) => {
         set((s) => ({
@@ -1067,7 +1260,16 @@ export const useAppStore = create<AppState>()(
             sk.id === id ? { ...sk, ...data } : sk,
           ),
         }));
-        if (get().userId) supabase.from("skills").update(data).eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "skills.update",
+            supabase
+              .from("skills")
+              .update(data)
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       portfolioProjects: [],
@@ -1078,16 +1280,27 @@ export const useAppStore = create<AppState>()(
           portfolioProjects: [...s.portfolioProjects, { ...p, id }],
         }));
         if (uid)
-          supabase
-            .from("portfolio_projects")
-            .insert({ ...toDB.project({ ...p, id }), user_id: uid });
+          syncDB(
+            "portfolio_projects.insert",
+            supabase
+              .from("portfolio_projects")
+              .insert({ ...toDB.project({ ...p, id }), user_id: uid }),
+          );
       },
       deletePortfolioProject: (id) => {
         set((s) => ({
           portfolioProjects: s.portfolioProjects.filter((p) => p.id !== id),
         }));
-        if (get().userId)
-          supabase.from("portfolio_projects").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "portfolio_projects.delete",
+            supabase
+              .from("portfolio_projects")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       updatePortfolioProject: (id, data) => {
         set((s) => ({
@@ -1095,11 +1308,16 @@ export const useAppStore = create<AppState>()(
             p.id === id ? { ...p, ...data } : p,
           ),
         }));
-        if (get().userId)
-          supabase
-            .from("portfolio_projects")
-            .update(toDB.project(data))
-            .eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "portfolio_projects.update",
+            supabase
+              .from("portfolio_projects")
+              .update(toDB.project(data))
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       education: [],
@@ -1108,14 +1326,21 @@ export const useAppStore = create<AppState>()(
         const uid = get().userId;
         set((s) => ({ education: [...s.education, { ...e, id }] }));
         if (uid)
-          supabase
-            .from("education")
-            .insert({ ...toDB.edu({ ...e, id }), user_id: uid });
+          syncDB(
+            "education.insert",
+            supabase
+              .from("education")
+              .insert({ ...toDB.edu({ ...e, id }), user_id: uid }),
+          );
       },
       deleteEducation: (id) => {
         set((s) => ({ education: s.education.filter((e) => e.id !== id) }));
-        if (get().userId)
-          supabase.from("education").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "education.delete",
+            supabase.from("education").delete().eq("id", id).eq("user_id", uid),
+          );
       },
 
       // ── Personal Life ─────────────────────────────────────────────────────
@@ -1132,14 +1357,15 @@ export const useAppStore = create<AppState>()(
         const { completedDates, ...rest } = h;
         set((s) => ({ habits: [...s.habits, { ...h, id }] }));
         if (uid)
-          supabase
-            .from("habits")
-            .insert({
+          syncDB(
+            "habits.insert",
+            supabase.from("habits").insert({
               ...rest,
               id,
               user_id: uid,
               completed_dates: completedDates,
-            });
+            }),
+          );
       },
       toggleHabit: (id, date) => {
         set((s) => ({
@@ -1155,16 +1381,25 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         const habit = get().habits.find((h) => h.id === id);
-        if (get().userId && habit)
-          supabase
-            .from("habits")
-            .update({ completed_dates: habit.completedDates })
-            .eq("id", id);
+        const uid = get().userId;
+        if (uid && habit)
+          syncDB(
+            "habits.update",
+            supabase
+              .from("habits")
+              .update({ completed_dates: habit.completedDates })
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
       deleteHabit: (id) => {
         set((s) => ({ habits: s.habits.filter((h) => h.id !== id) }));
-        if (get().userId)
-          supabase.from("habits").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "habits.delete",
+            supabase.from("habits").delete().eq("id", id).eq("user_id", uid),
+          );
       },
 
       addWorkout: (w) => {
@@ -1172,12 +1407,25 @@ export const useAppStore = create<AppState>()(
         const uid = get().userId;
         set((s) => ({ workouts: [{ ...w, id }, ...s.workouts] }));
         if (uid)
-          supabase.from("workout_sessions").insert({ ...w, id, user_id: uid });
+          syncDB(
+            "workout_sessions.insert",
+            supabase
+              .from("workout_sessions")
+              .insert({ ...w, id, user_id: uid }),
+          );
       },
       deleteWorkout: (id) => {
         set((s) => ({ workouts: s.workouts.filter((w) => w.id !== id) }));
-        if (get().userId)
-          supabase.from("workout_sessions").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "workout_sessions.delete",
+            supabase
+              .from("workout_sessions")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       addSleepEntry: (e) => {
@@ -1186,16 +1434,27 @@ export const useAppStore = create<AppState>()(
         const { wakeTime, ...rest } = e;
         set((s) => ({ sleepEntries: [{ ...e, id }, ...s.sleepEntries] }));
         if (uid)
-          supabase
-            .from("sleep_entries")
-            .insert({ ...rest, id, user_id: uid, wake_time: wakeTime });
+          syncDB(
+            "sleep_entries.insert",
+            supabase
+              .from("sleep_entries")
+              .insert({ ...rest, id, user_id: uid, wake_time: wakeTime }),
+          );
       },
       deleteSleepEntry: (id) => {
         set((s) => ({
           sleepEntries: s.sleepEntries.filter((e) => e.id !== id),
         }));
-        if (get().userId)
-          supabase.from("sleep_entries").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "sleep_entries.delete",
+            supabase
+              .from("sleep_entries")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       addTransaction: (t) => {
@@ -1203,14 +1462,25 @@ export const useAppStore = create<AppState>()(
         const uid = get().userId;
         set((s) => ({ transactions: [{ ...t, id }, ...s.transactions] }));
         if (uid)
-          supabase.from("transactions").insert({ ...t, id, user_id: uid });
+          syncDB(
+            "transactions.insert",
+            supabase.from("transactions").insert({ ...t, id, user_id: uid }),
+          );
       },
       deleteTransaction: (id) => {
         set((s) => ({
           transactions: s.transactions.filter((t) => t.id !== id),
         }));
-        if (get().userId)
-          supabase.from("transactions").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "transactions.delete",
+            supabase
+              .from("transactions")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       addDiaryEntry: (e) => {
@@ -1218,14 +1488,25 @@ export const useAppStore = create<AppState>()(
         const uid = get().userId;
         set((s) => ({ diaryEntries: [{ ...e, id }, ...s.diaryEntries] }));
         if (uid)
-          supabase.from("diary_entries").insert({ ...e, id, user_id: uid });
+          syncDB(
+            "diary_entries.insert",
+            supabase.from("diary_entries").insert({ ...e, id, user_id: uid }),
+          );
       },
       deleteDiaryEntry: (id) => {
         set((s) => ({
           diaryEntries: s.diaryEntries.filter((e) => e.id !== id),
         }));
-        if (get().userId)
-          supabase.from("diary_entries").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "diary_entries.delete",
+            supabase
+              .from("diary_entries")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
 
       addGratitudeEntry: (e) => {
@@ -1235,14 +1516,27 @@ export const useAppStore = create<AppState>()(
           gratitudeEntries: [{ ...e, id }, ...s.gratitudeEntries],
         }));
         if (uid)
-          supabase.from("gratitude_entries").insert({ ...e, id, user_id: uid });
+          syncDB(
+            "gratitude_entries.insert",
+            supabase
+              .from("gratitude_entries")
+              .insert({ ...e, id, user_id: uid }),
+          );
       },
       deleteGratitudeEntry: (id) => {
         set((s) => ({
           gratitudeEntries: s.gratitudeEntries.filter((e) => e.id !== id),
         }));
-        if (get().userId)
-          supabase.from("gratitude_entries").delete().eq("id", id);
+        const uid = get().userId;
+        if (uid)
+          syncDB(
+            "gratitude_entries.delete",
+            supabase
+              .from("gratitude_entries")
+              .delete()
+              .eq("id", id)
+              .eq("user_id", uid),
+          );
       },
     }),
     { name: "student-life-os", storage: createJSONStorage(() => localStorage) },

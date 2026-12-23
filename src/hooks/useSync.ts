@@ -1,6 +1,20 @@
 import { useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAppStore } from '../store/useAppStore'
+import {
+  DEFAULT_COURSES, DEFAULT_TASKS, DEFAULT_REMINDERS, DEFAULT_TIMETABLE,
+} from '../data/defaults'
+
+// Los datos demo tienen IDs fijos ('t1', 'cs401'…). Como el id es la PK en
+// Supabase, subirlos haría chocar a cualquier segundo usuario: se excluyen.
+const DEMO_IDS = new Set(
+  [DEFAULT_COURSES, DEFAULT_TASKS, DEFAULT_REMINDERS, DEFAULT_TIMETABLE]
+    .flat()
+    .map(item => item.id),
+)
+export function withoutDemo<T extends { id: string }>(items: T[]): T[] {
+  return items.filter(item => !DEMO_IDS.has(item.id))
+}
 
 // Verifica si el usuario tiene CUALQUIER dato real en Supabase
 async function userHasDataInDB(uid: string): Promise<boolean> {
@@ -15,8 +29,15 @@ async function migrateLocalToSupabase(uid: string) {
   const hasData = await userHasDataInDB(uid)
   if (hasData) return // Ya tiene datos reales, no migrar
 
-  const store = useAppStore.getState()
-  const ops: any[] = []
+  const state = useAppStore.getState()
+  const store = {
+    ...state,
+    courses:   withoutDemo(state.courses),
+    tasks:     withoutDemo(state.tasks),
+    reminders: withoutDemo(state.reminders),
+    timetable: withoutDemo(state.timetable),
+  }
+  const ops: PromiseLike<{ error: { message: string } | null }>[] = []
 
   if (store.courses.length)
     ops.push(supabase.from('courses').insert(
@@ -144,7 +165,10 @@ async function migrateLocalToSupabase(uid: string) {
       store.gratitudeEntries.map(e => ({ ...e, user_id: uid }))
     ))
 
-  await Promise.all(ops)
+  const results = await Promise.all(ops)
+  results
+    .filter(r => r.error)
+    .forEach(r => console.error('[sync] migración:', r.error?.message))
 }
 
 export function useSync() {
@@ -176,5 +200,5 @@ export function useSync() {
     )
 
     return () => subscription.unsubscribe()
-  }, [])
+  }, [setUserId, initFromDB])
 }

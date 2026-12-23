@@ -28,7 +28,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
 import ThemeSelector from "../ui/ThemeSelector";
-import { Settings2, Plus, Trash2 } from "lucide-react";
+import { Settings2, Plus, Trash2, BellPlus } from "lucide-react";
 import GoalModal from "../goals/GoalModal";
 import type { GoalItem } from "../../types";
 import type { Page } from "../../types";
@@ -84,6 +84,7 @@ const QUICK_ACTIONS = [
   { icon: PlusCircle, label: "Nueva Tarea", action: "new-task" },
   { icon: CalendarPlus, label: "Nuevo Evento", action: "new-event" },
   { icon: FilePlus, label: "Nueva Nota", action: "new-note" },
+  { icon: BellPlus, label: "Nuevo Recordatorio", action: "new-reminder" },
   { icon: Timer, label: "Iniciar Focus", action: "start-focus" },
   { icon: Bookmark, label: "Guardar Link", action: "save-link" },
 ];

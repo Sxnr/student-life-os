@@ -3,7 +3,6 @@ import { Plus, Trash2, Flame, Check } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
-import type { Habit } from "../types";
 
 const HABIT_ICONS = ["💪","📚","🏃","🧘","💧","🥗","😴","🎯","✍️","🎵","🌿","🧠"];
 const HABIT_COLORS = ["#84cc16","#60a5fa","#a78bfa","#fbbf24","#f87171","#34d399","#fb923c","#22d3ee"];
@@ -12,7 +11,7 @@ const TODAY = new Date().toISOString().split("T")[0];
 function getStreak(dates: string[]): number {
   if (!dates.includes(TODAY)) return 0;
   let streak = 0;
-  let d = new Date();
+  const d = new Date();
   while (true) {
     const s = d.toISOString().split("T")[0];
     if (dates.includes(s)) { streak++; d.setDate(d.getDate() - 1); }
@@ -143,7 +142,7 @@ export default function HabitTrackerPage() {
           <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto auto auto auto auto auto auto", gap: 8,
             alignItems: "center", paddingRight: 8 }}>
             <div />
-            {last7.map((d, i) => (
+            {last7.map((d) => (
               <div key={d} style={{ width: 28, textAlign: "center", fontSize: 9, fontWeight: 700,
                 color: d === TODAY ? "var(--accent)" : "var(--text-faint)", textTransform: "uppercase" }}>
                 {days[new Date(d + "T12:00:00").getDay()]}

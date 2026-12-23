@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, BookOpen, ChevronLeft } from "lucide-react";
+import { Plus, Trash2, BookOpen } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
@@ -183,7 +183,7 @@ export default function DiarioPage() {
                       <span style={{ fontSize: 10, color: "var(--text-faint)", marginLeft: "auto" }}>{entry.date}</span>
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-muted)", overflow: "hidden",
-                      display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as any }}>
+                      display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
                       {entry.content}
                     </div>
                     {entry.tags.length > 0 && (

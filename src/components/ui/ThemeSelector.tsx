@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import Modal from './Modal'
 import { useAppStore } from '../../store/useAppStore'
 import { ACCENT_PALETTES, BASE_THEMES } from '../../data/themes'

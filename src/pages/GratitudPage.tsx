@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2, Heart } from "lucide-react";
+import { Trash2, Heart } from "lucide-react";
 import Modal from "../components/ui/Modal";
 import { Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
@@ -94,7 +94,7 @@ export default function GratitudPage() {
   const sorted = [...gratitudeEntries].sort((a, b) => b.date.localeCompare(a.date));
   const streak = (() => {
     let count = 0;
-    let d = new Date();
+    const d = new Date();
     while (true) {
       const s = d.toISOString().split("T")[0];
       if (gratitudeEntries.some((e) => e.date === s)) { count++; d.setDate(d.getDate() - 1); }

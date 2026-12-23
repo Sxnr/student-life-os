@@ -55,7 +55,8 @@ function EventModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.title.trim() || !form.date) return
-    event ? updateEvent(event.id, form) : addEvent(form)
+    if (event) updateEvent(event.id, form)
+    else addEvent(form)
     onClose()
   }
 

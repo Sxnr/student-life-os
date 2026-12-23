@@ -34,7 +34,7 @@ export default function PomodoroTimer() {
   const [sessions,  setSessions]  = useState([true, true, false, false])
   const [taskIdx,   setTaskIdx]   = useState(0)
 
-  const totalRef    = useRef(MODES[0].seconds)
+  const [total,     setTotal]     = useState(MODES[0].seconds)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Limpia el intervalo al desmontar
@@ -74,14 +74,14 @@ export default function PomodoroTimer() {
     const secs = MODES.find(x => x.key === m)!.seconds
     setMode(m)
     setRemaining(secs)
-    totalRef.current = secs
+    setTotal(secs)
     setRunning(false)
   }
 
   function reset() {
     if (intervalRef.current) clearInterval(intervalRef.current)
     setRunning(false)
-    setRemaining(totalRef.current)
+    setRemaining(total)
   }
 
   function skip() {
@@ -90,7 +90,7 @@ export default function PomodoroTimer() {
     setRemaining(0)
   }
 
-  const pct   = (remaining / totalRef.current) * 100
+  const pct   = (remaining / total) * 100
   const color = MODE_COLOR[mode]
 
   const currentTask = activeTasks[taskIdx]
