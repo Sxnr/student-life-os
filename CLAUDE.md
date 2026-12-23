@@ -38,7 +38,9 @@ src/
   lib/supabase.ts      # Cliente Supabase (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)
   lib/sync.ts          # syncDB(label, query): ejecuta la escritura y reporta errores; onSyncError para la UI
   components/ui/SyncErrorToast.tsx  # Aviso cuando falla una sincronización
-supabase/rls.sql       # Políticas RLS + índices user_id (el usuario lo corre en el SQL Editor)
+supabase/schema.sql    # Esquema COMPLETO (tablas + RLS + índices); fuente de verdad de la base
+supabase/functions/ai-flashcards/  # Edge Function (Deno) que llama a Groq con el secreto GROQ_API_KEY
+docs/SUPABASE_SETUP.md # Guía para configurar un proyecto Supabase desde cero
   data/                # Datos por defecto/demo y temas
   pages/*Page.tsx      # Una página por módulo
   components/<módulo>/ # Componentes por dominio; components/ui = Modal, FormField, etc.
@@ -49,7 +51,7 @@ supabase/rls.sql       # Políticas RLS + índices user_id (el usuario lo corre 
 1. Las acciones del store actualizan primero el estado local (`set(...)`) — UI optimista.
 2. Si hay `userId`, replican el cambio en Supabase con `syncDB("tabla.op", query)` usando `toDB.*` (camelCase → snake_case). Updates y deletes filtran por `id` **y** `user_id`.
 3. `initFromDB()` carga todas las tablas filtradas por `user_id` y **reemplaza** el estado local por tabla, solo si la tabla devuelve filas.
-4. Tablas en Supabase: `courses, tasks, reminders, timetable_slots, flash_decks, flash_cards, roadmap_goals, milestones, portfolio_profile, skills, portfolio_projects, education, study_groups, habits, workout_sessions, sleep_entries, transactions, diary_entries, gratitude_entries`. Todas tienen `user_id`; la seguridad depende de **RLS** en Supabase.
+4. Tablas en Supabase: `courses, tasks, reminders, timetable_slots, flash_decks, flash_cards, roadmap_goals, milestones, portfolio_profile, skills, portfolio_projects, education, study_groups, habits, workout_sessions, sleep_entries, transactions, diary_entries, gratitude_entries`. Todas tienen `user_id`; la seguridad depende de **RLS** en Supabase. Si cambias columnas, actualiza `supabase/schema.sql` (idempotente, se valida con PGlite) y los mappers.
 5. Algunos datos son solo locales (todos, goals, time entries, grades, rueda de la vida, eventos del calendario…).
 
 **Las queries de supabase-js son perezosas**: `supabase.from('x').insert(...)` no envía nada hasta que se hace `await` o `.then()`. Toda escritura desde el store va envuelta en `syncDB(...)`; nunca dejes un `supabase.from(...)` suelto. Hay tests que lo verifican.
@@ -73,20 +75,19 @@ Usar la skill `nuevo-modulo` (`.claude/skills/nuevo-modulo/SKILL.md`): tipos →
 ## Seguridad
 
 - `.env` **no se commitea** (ver `.env.example`). Toda variable `VITE_*` queda **incrustada en el bundle público**: ahí solo van valores públicos (URL de Supabase y anon key, siempre que RLS esté activo).
-- `VITE_GROQ_API_KEY` (FlashcardsPage) queda expuesta a cualquier visitante. Lo correcto es mover la llamada a Groq a una Supabase Edge Function. No agregues más API keys privadas con prefijo `VITE_`.
+- La IA de flashcards pasa por la Edge Function `ai-flashcards` (`src/lib/ai.ts`); la key de Groq es un secreto de Supabase. No agregues API keys privadas con prefijo `VITE_`.
 - Portfolio y Roadmap piden la API key de OpenAI al usuario en la UI. No la guardes en el store persistido ni en Supabase.
 - Cada query va filtrada por `user_id` y el código asume que RLS está activo en todas las tablas. Si creas una tabla nueva, crea también su política RLS.
 - Para cambios de auth, inputs o secretos, usar la skill `security-review`.
 
 ## Deuda conocida (prioridad)
 
-1. `VITE_GROQ_API_KEY` sigue en el bundle: mover a una Supabase Edge Function.
-2. No hay tipos generados del esquema (`supabase gen types typescript`); `DBRow` es un `Record<string, any>`.
-3. `useAuth` y `useSync` se suscriben cada uno a `onAuthStateChange`; unificar en un solo proveedor de sesión.
-4. Muchos datos son solo locales (todos, goals, eventos, notas, tiempo, recursos, sesiones de estudio): no se ven en otro dispositivo.
-5. "Guardar link" (acción rápida) guarda en el mini to-do en vez de en Recursos.
-6. `FlashcardsPage.tsx` y `PortfolioPage.tsx` (~1.7k líneas) piden ser divididos.
-7. `src/data/tasks.ts` y `src/data/courses.ts` no se importan en ningún lado.
+1. No hay tipos generados del esquema (`supabase gen types typescript`); `DBRow` es un `Record<string, any>`.
+2. `useAuth` y `useSync` se suscriben cada uno a `onAuthStateChange`; unificar en un solo proveedor de sesión.
+3. Muchos datos son solo locales (todos, goals, eventos, notas, tiempo, recursos, sesiones de estudio): no se ven en otro dispositivo.
+4. "Guardar link" (acción rápida) guarda en el mini to-do en vez de en Recursos.
+5. `FlashcardsPage.tsx` y `PortfolioPage.tsx` (~1.7k líneas) piden ser divididos.
+6. `src/data/tasks.ts` y `src/data/courses.ts` no se importan en ningún lado.
 
 ## Skills del proyecto (`.claude/skills/`)
 

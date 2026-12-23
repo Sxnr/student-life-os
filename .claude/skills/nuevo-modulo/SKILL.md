@@ -48,7 +48,7 @@ deleteReadingEntry: (id) => {
 - En `migrateLocalToSupabase` agrega el bloque `if (store.readingEntries.length) ops.push(...)` con el mapeo a snake_case.
 
 ## 4. Base de datos (Supabase)
-Agrega la tabla a `supabase/rls.sql` y entrega al usuario el SQL para que lo ejecute (no tienes acceso a la base):
+Agrega la tabla (con su RLS) a `supabase/schema.sql` y entrega al usuario el SQL para que lo ejecute (no tienes acceso a la base):
 
 ```sql
 create table public.reading_entries (

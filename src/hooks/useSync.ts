@@ -37,7 +37,10 @@ async function migrateLocalToSupabase(uid: string) {
     reminders: withoutDemo(state.reminders),
     timetable: withoutDemo(state.timetable),
   }
-  const ops: PromiseLike<{ error: { message: string } | null }>[] = []
+  type Op = PromiseLike<{ error: { message: string } | null }>
+  const ops: Op[] = []
+  // Filas que dependen de otra tabla (FK): se suben después de sus padres
+  const childOps: (() => Op)[] = []
 
   if (store.courses.length)
     ops.push(supabase.from('courses').insert(
@@ -77,7 +80,7 @@ async function migrateLocalToSupabase(uid: string) {
       d.cards.map(c => ({ ...c, deck_id: d.id, user_id: uid }))
     )
     if (allCards.length)
-      ops.push(supabase.from('flash_cards').insert(allCards))
+      childOps.push(() => supabase.from('flash_cards').insert(allCards))
   }
 
   if (store.roadmapGoals.length) {
@@ -95,7 +98,7 @@ async function migrateLocalToSupabase(uid: string) {
       }))
     )
     if (allMilestones.length)
-      ops.push(supabase.from('milestones').insert(allMilestones))
+      childOps.push(() => supabase.from('milestones').insert(allMilestones))
   }
 
   if (store.skills.length)
@@ -166,6 +169,7 @@ async function migrateLocalToSupabase(uid: string) {
     ))
 
   const results = await Promise.all(ops)
+  results.push(...(await Promise.all(childOps.map(op => op()))))
   results
     .filter(r => r.error)
     .forEach(r => console.error('[sync] migración:', r.error?.message))

@@ -45,7 +45,7 @@ cp .env.example .env   # completa con tus valores
 npm run dev            # http://localhost:5173
 ```
 
-En Supabase → SQL Editor ejecuta [`supabase/rls.sql`](supabase/rls.sql) para que cada usuario solo vea sus datos.
+Configura Supabase siguiendo [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md): crea las tablas con [`supabase/schema.sql`](supabase/schema.sql), activa el login y despliega la función de IA.
 
 > ⚠️ Todas las variables `VITE_*` terminan dentro del JavaScript público. Ahí solo deben ir la URL y la anon key de Supabase.
 
@@ -72,7 +72,9 @@ src/
 ├── lib/                 # Cliente Supabase y helper de sincronización
 ├── data/                # Datos de ejemplo y temas
 └── types/index.ts
-supabase/rls.sql         # Políticas de seguridad por usuario
+supabase/schema.sql      # Todas las tablas + RLS (proyecto nuevo)
+supabase/functions/      # Edge Function de IA (Groq)
+docs/SUPABASE_SETUP.md   # Guía de configuración
 ```
 
 ## 🛠️ Stack
