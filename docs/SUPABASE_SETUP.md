@@ -2,12 +2,24 @@
 
 Guía para conectar Student Life OS a un proyecto **nuevo** de Supabase (por ejemplo, en otra cuenta). Toma unos 20 minutos.
 
+> **¿Ya tenías un proyecto, aunque esté pausado?** Sigue [Reusar un proyecto existente](#reusar-un-proyecto-existente) y vuelve al paso 2.
+
 ## 1. Crear el proyecto
 
 1. Entra a <https://supabase.com/dashboard> con la cuenta nueva → **New project**.
 2. Nombre: `student-life-os`. Región: la más cercana (para Chile, **South America (São Paulo)**).
 3. Genera una contraseña de base de datos y guárdala en tu gestor de contraseñas (la app no la usa, pero la necesitarás para el CLI).
 4. Espera 1–2 minutos a que el proyecto quede listo.
+
+## Reusar un proyecto existente
+
+1. En <https://supabase.com/dashboard>, entra a la cuenta donde está el proyecto. Si dice **Paused**, ábrelo y presiona **Restore project**. Tarda unos minutos.
+   Si lleva mucho tiempo pausado, Supabase puede no dejar restaurarlo y solo ofrecer descargar un respaldo. En ese caso crea uno nuevo (paso 1).
+2. Ejecuta igual el paso 2 con `schema.sql`. Es seguro sobre un proyecto con datos:
+   - Crea las tablas que faltan y **agrega las columnas nuevas** a las que ya existen. No borra filas.
+   - **Borra todas las políticas RLS anteriores** de esas tablas y deja solo "own rows" (cada usuario ve únicamente sus filas). Si alguna política vieja era permisiva, deja de serlo.
+3. La URL y la anon key de un proyecto restaurado son las mismas de antes: revisa que tu `.env` tenga las de **este** proyecto (Project Settings → API).
+4. Si al usar la app aparece "No se pudo sincronizar", mira la consola del navegador (`[sync] …`). La causa más probable es una columna antigua marcada `not null` que la app ya no envía; se arregla con `alter table public.<tabla> alter column <columna> drop not null;`.
 
 ## 2. Crear las tablas
 
