@@ -5,6 +5,7 @@ import { Input, Select, Button } from './FormField'
 import { useAppStore } from '../../store/useAppStore'
 import type { TaskStatus, TaskPriority, ReminderUrgency } from '../../types'
 import { toLocalISODate } from '../../lib/dates'
+import { guessResourceType, normalizeUrl, titleFromUrl } from '../../lib/resources'
 
 interface Props {
   action: string
@@ -177,27 +178,45 @@ function StartFocusInfo({ onClose }: { onClose: () => void }) {
   )
 }
 
-// ─── Guardar Link ────────────────────────────────────────────────────
+// ─── Guardar Link (va a Recursos) ────────────────────────────────────
 function SaveLinkForm({ onClose }: { onClose: () => void }) {
-  const addTodo = useAppStore(s => s.addTodo)
-  const [url,   setUrl]   = useState('')
-  const [label, setLabel] = useState('')
+  const addResource = useAppStore(s => s.addResource)
+  const courses = useAppStore(s => s.courses)
+  const [url,     setUrl]     = useState('')
+  const [label,   setLabel]   = useState('')
+  const [subject, setSubject] = useState('')
+  const [error,   setError]   = useState('')
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!url.trim()) return
-    addTodo(`🔗 ${label.trim() || url.trim()}`)
+    const normalized = normalizeUrl(url)
+    if (!normalized) {
+      setError('Ese link no parece válido. Ejemplo: https://react.dev')
+      return
+    }
+    addResource({
+      title: label.trim() || titleFromUrl(normalized),
+      url: normalized,
+      type: guessResourceType(normalized),
+      subject,
+      notes: '',
+      starred: false,
+    })
     onClose()
   }
 
   return (
     <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <Input label="URL" required placeholder="https://…" value={url}
-        onChange={e => setUrl(e.target.value)} />
-      <Input label="Etiqueta (opcional)" placeholder="Ej: Documentación React" value={label}
+      <Input label="URL" required placeholder="https://…" value={url} inputMode="url"
+        onChange={e => { setUrl(e.target.value); setError('') }} />
+      {error && <p role="alert" style={{ fontSize: 12, color: 'var(--red)', marginTop: -8 }}>{error}</p>}
+      <Input label="Título (opcional)" placeholder="Ej: Documentación React" value={label}
         onChange={e => setLabel(e.target.value)} />
+      <Select label="Ramo (opcional)" value={subject}
+        options={[{ value: '', label: 'Sin ramo' }, ...courses.map(c => ({ value: c.name, label: c.name }))]}
+        onChange={e => setSubject(e.target.value)} />
       <p style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-        El link se guarda en tu Mini To-Do como recordatorio.
+        El link se guarda en Recursos.
       </p>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
         <Button variant="ghost" type="button" onClick={onClose}>Cancelar</Button>

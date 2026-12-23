@@ -14,6 +14,7 @@ import {
 import Modal from "../components/ui/Modal";
 import { Input, Button } from "../components/ui/FormField";
 import { useAppStore } from "../store/useAppStore";
+import { normalizeUrl } from "../lib/resources";
 import type {
   SkillLevel,
   SkillCategory,
@@ -1134,7 +1135,7 @@ function ProjectsSection() {
                 <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                   {p.githubUrl && (
                     <a
-                      href={p.githubUrl}
+                      href={normalizeUrl(p.githubUrl) ?? undefined}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
@@ -1154,7 +1155,7 @@ function ProjectsSection() {
                   )}
                   {p.demoUrl && (
                     <a
-                      href={p.demoUrl}
+                      href={normalizeUrl(p.demoUrl) ?? undefined}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
@@ -1692,7 +1693,7 @@ export default function PortfolioPage() {
               )}
               {portfolio.github && (
                 <a
-                  href={portfolio.github}
+                  href={normalizeUrl(portfolio.github) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{

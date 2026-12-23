@@ -4,6 +4,7 @@ import Modal from '../components/ui/Modal'
 import { Input, Button } from '../components/ui/FormField'
 import { useAppStore } from '../store/useAppStore'
 import type { ResourceType } from '../types'
+import { normalizeUrl } from '../lib/resources'
 
 const TYPE_ICONS: Record<ResourceType, string> = {
   video:   '▶',
@@ -36,11 +37,17 @@ function AddResourceModal({ onClose }: { onClose: () => void }) {
     notes:   '',
     starred: false,
   })
+  const [urlError, setUrlError] = useState('')
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!form.title.trim() || !form.url.trim()) return
-    addResource(form)
+    if (!form.title.trim()) return
+    const url = normalizeUrl(form.url)
+    if (!url) {
+      setUrlError('Ese link no parece válido. Ejemplo: https://react.dev')
+      return
+    }
+    addResource({ ...form, url })
     onClose()
   }
 
@@ -48,7 +55,8 @@ function AddResourceModal({ onClose }: { onClose: () => void }) {
     <Modal title="Agregar recurso" onClose={onClose} width={440}>
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Input label="Título" required placeholder="Ej: Introducción a SQL — YouTube" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
-        <Input label="URL" required placeholder="https://..." value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))} />
+        <Input label="URL" required placeholder="https://..." value={form.url} inputMode="url" onChange={e => { setForm(f => ({ ...f, url: e.target.value })); setUrlError('') }} />
+        {urlError && <p role="alert" style={{ fontSize: 12, color: 'var(--red)', marginTop: -8 }}>{urlError}</p>}
 
         <div>
           <div style={{ fontSize: 11, color: 'var(--text-faint)', marginBottom: 6, fontWeight: 600 }}>Tipo</div>
@@ -268,8 +276,9 @@ export default function RecursosPage() {
                 >
                   <Star size={13} fill={r.starred ? '#fbbf24' : 'none'} />
                 </button>
-                <a
-                  href={r.url} target="_blank" rel="noopener noreferrer"
+                {normalizeUrl(r.url) && <a
+                  href={normalizeUrl(r.url) ?? undefined} target="_blank" rel="noopener noreferrer"
+                  aria-label={`Abrir ${r.title}`}
                   style={{
                     padding: 5, display: 'flex', color: 'var(--text-faint)',
                     transition: 'color 120ms', textDecoration: 'none',
@@ -278,7 +287,7 @@ export default function RecursosPage() {
                   onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-faint)')}
                 >
                   <ExternalLink size={13} />
-                </a>
+                </a>}
                 <button
                   onClick={() => deleteResource(r.id)}
                   style={{
